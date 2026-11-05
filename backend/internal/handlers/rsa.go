@@ -37,14 +37,12 @@ type attackRequest struct {
 	N          string `json:"n"`
 	E          string `json:"e"`
 	Ciphertext string `json:"ciphertext"`
-	Method     string `json:"method"` // factor | fermat | small_e | wiener
+	Method     string `json:"method"`
 }
 
-// RSAGenerate — POST /api/rsa/generate
 func RSAGenerate(w http.ResponseWriter, r *http.Request) {
 	var req generateRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		// body может быть пустым — тогда bits по умолчанию
 		req.Bits = 64
 	}
 	if req.Bits == 0 {
@@ -59,7 +57,6 @@ func RSAGenerate(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, result)
 }
 
-// RSAEncrypt — POST /api/rsa/encrypt
 func RSAEncrypt(w http.ResponseWriter, r *http.Request) {
 	var req encryptRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -79,7 +76,6 @@ func RSAEncrypt(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, result)
 }
 
-// RSADecrypt — POST /api/rsa/decrypt
 func RSADecrypt(w http.ResponseWriter, r *http.Request) {
 	var req decryptRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -99,7 +95,6 @@ func RSADecrypt(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, result)
 }
 
-// RSAAttack — POST /api/rsa/attack (пока заглушка)
 func RSAAttack(w http.ResponseWriter, r *http.Request) {
 	var req attackRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {

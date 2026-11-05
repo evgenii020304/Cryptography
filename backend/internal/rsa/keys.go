@@ -8,19 +8,9 @@ import (
 
 // Generate создаёт пару ключей RSA.
 // bits — размер модуля n в битах (для демо атак бери 32–64, для «нормальных» — 256+).
-//
-// Алгоритм:
-//  1. Сгенерировать два простых p, q
-//  2. n = p * q
-//  3. φ(n) = (p-1)*(q-1)
-//  4. Выбрать e: gcd(e, φ) = 1 (часто 65537)
-//  5. d = e⁻¹ mod φ
-//
-// Верни KeyPair со steps — каждый шаг алгоритма.
-
 func Generate(bits int) (*KeyPair, error) {
-	if bits < 32 {
-		bits = 32
+	if bits < 20 {
+		bits = 20
 	}
 
 	p, err := rand.Prime(rand.Reader, bits/2)
@@ -40,8 +30,7 @@ func Generate(bits int) (*KeyPair, error) {
 		}
 	}
 
-	n := new(big.Int)
-	n.Mul(p, q)
+	n := new(big.Int).Mul(p, q)
 
 	one := big.NewInt(1)
 	pMinus1 := new(big.Int).Sub(p, one)
@@ -49,12 +38,20 @@ func Generate(bits int) (*KeyPair, error) {
 	phi := new(big.Int).Mul(pMinus1, qMinus1)
 
 	e := big.NewInt(65537)
-	res := new(big.Int).GCD(nil, nil, e, phi)
-	if res.Cmp(one) != 0 {
+	if e.Cmp(phi) >= 0 {
+		e = big.NewInt(3)
+	}
+
+	g := new(big.Int)
+	g.GCD(nil, nil, e, phi)
+	if g.Cmp(one) != 0 {
 		e = big.NewInt(3)
 		for {
-			res.GCD(nil, nil, e, phi)
-			if res.Cmp(one) == 0 {
+			if e.Cmp(phi) >= 0 {
+				return nil, errors.New("не удалось подобрать e < φ")
+			}
+			g.GCD(nil, nil, e, phi)
+			if g.Cmp(one) == 0 {
 				break
 			}
 			e.Add(e, big.NewInt(2))

@@ -5,6 +5,7 @@ import (
 	"math/big"
 )
 
+// Encrypt: c = m^e mod n
 func Encrypt(message, nStr, eStr string) (*EncryptResult, error) {
 	n, ok := new(big.Int).SetString(nStr, 10)
 	if !ok {
@@ -32,11 +33,8 @@ func Encrypt(message, nStr, eStr string) (*EncryptResult, error) {
 	}, nil
 }
 
+// Decrypt: m = c^d mod n
 func Decrypt(ciphertext, nStr, dStr string) (*DecryptResult, error) {
-	c, ok := new(big.Int).SetString(ciphertext, 10)
-	if !ok {
-		return nil, errors.New("ошибка парсинга c")
-	}
 	n, ok := new(big.Int).SetString(nStr, 10)
 	if !ok {
 		return nil, errors.New("ошибка парсинга n")
@@ -44,6 +42,10 @@ func Decrypt(ciphertext, nStr, dStr string) (*DecryptResult, error) {
 	d, ok := new(big.Int).SetString(dStr, 10)
 	if !ok {
 		return nil, errors.New("ошибка парсинга d")
+	}
+	c, ok := new(big.Int).SetString(ciphertext, 10)
+	if !ok {
+		return nil, errors.New("ошибка парсинга ciphertext")
 	}
 
 	m := new(big.Int).Exp(c, d, n)

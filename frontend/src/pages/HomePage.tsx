@@ -6,71 +6,72 @@ const topics = [
     num: 1,
     title: 'RSA',
     desc: 'Криптосистема RSA и алгоритмы атаки на систему',
-    status: 'ready' as const,
+    done: true,
   },
   {
     path: '/elgamal',
     num: 2,
     title: 'Эль-Гамаль',
-    desc: 'Криптосистема Эль-Гамаля',
-    status: 'soon' as const,
+    desc: 'Криптосистема Эль-Гамаля (дискретный логарифм)',
+    done: true,
   },
   {
     path: '/ec',
     num: 3,
     title: 'Эллиптические кривые',
-    desc: 'Криптосистема на эллиптических кривых',
-    status: 'soon' as const,
+    desc: 'Криптосистема на эллиптических кривых (EC-ElGamal)',
+    done: true,
   },
   {
     path: '/polynomial',
     num: 4,
     title: 'Многочлены',
     desc: 'Криптосистема с использованием многочленов',
-    status: 'soon' as const,
+    done: true,
+  },
+  {
+    path: '/mersenne',
+    num: 5,
+    title: 'Числа Мерсена',
+    desc: 'M_p = 2^p − 1, тест Люка–Лемера',
+    done: false,
+  },
+  {
+    path: '/nminus1',
+    num: 6,
+    title: '(n−1)-методы',
+    desc: 'Поллард p−1, тест Ферма, признак Поклингтона',
+    done: false,
   },
 ]
 
-const statusLabel = {
-  ready: 'В работе',
-  wip: 'В разработке',
-  soon: 'Скоро',
-}
-
 export default function HomePage() {
   return (
-    <div className="content" style={{ maxWidth: 720, margin: '0 auto' }}>
+    <div className="content">
       <div className="card">
         <h2>Математические основы криптологии</h2>
         <p>
-          Портфолио заданий по криптографическим методам. Backend — Go,
-          Frontend — React + TypeScript. Начните с RSA.
+          Портфолио заданий по криптографическим методам. Backend — Go, Frontend —
+          React + TypeScript. Выберите раздел ниже.
         </p>
       </div>
 
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <div className="topic-list">
         {topics.map((t) => (
-          <Link
-            key={t.path}
-            to={t.path}
-            className="card"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: 16,
-              textDecoration: 'none',
-              color: 'inherit',
-              transition: 'border-color 0.15s',
-            }}
-          >
-            <div className="topic-num" style={{ width: 36, height: 36, fontSize: 14 }}>
-              {t.num}
+          <Link key={t.path} to={t.path} className={`topic-link${t.done ? ' done' : ''}`}>
+            <div className="topic-num">{t.num}</div>
+            <div className="topic-body">
+              <div className="topic-title">{t.title}</div>
+              <div className="topic-desc">{t.desc}</div>
             </div>
-            <div style={{ flex: 1 }}>
-              <div style={{ fontWeight: 600, marginBottom: 2 }}>{t.title}</div>
-              <div style={{ fontSize: 13, color: 'var(--text-muted)' }}>{t.desc}</div>
+            <div className="topic-status">
+              <span className={`badge ${t.done ? 'badge-ready' : 'badge-soon'}`}>
+                {t.done ? 'Готово' : 'TODO (Go)'}
+              </span>
+              <span className={`check ${t.done ? 'yes' : 'no'}`}>
+                {t.done ? '✓' : '–'}
+              </span>
             </div>
-            <span className={`badge badge-${t.status}`}>{statusLabel[t.status]}</span>
           </Link>
         ))}
       </div>

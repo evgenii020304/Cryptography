@@ -1,0 +1,75 @@
+package handlers
+
+import (
+	"encoding/json"
+	"net/http"
+
+	"cryptography/internal/polynomial"
+)
+
+type polyGenerateRequest struct {
+	N int `json:"n"`
+	Q int `json:"q"`
+}
+
+type polyEncryptRequest struct {
+	Message string `json:"message"`
+	N       int    `json:"n"`
+	Q       int    `json:"q"`
+	H       []int  `json:"h"`
+}
+
+type polyDecryptRequest struct {
+	Cipher []int `json:"cipher"`
+	N      int   `json:"n"`
+	Q      int   `json:"q"`
+	F      []int `json:"f"`
+}
+
+// PolyGenerate — POST /api/polynomial/generate
+func PolyGenerate(w http.ResponseWriter, r *http.Request) {
+	var req polyGenerateRequest
+	_ = json.NewDecoder(r.Body).Decode(&req)
+	if req.N == 0 {
+		req.N = 8
+	}
+	if req.Q == 0 {
+		req.Q = 67
+	}
+	result, err := polynomial.Generate(req.N, req.Q)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, result)
+}
+
+// PolyEncrypt — POST /api/polynomial/encrypt
+func PolyEncrypt(w http.ResponseWriter, r *http.Request) {
+	var req polyEncryptRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "неверный JSON")
+		return
+	}
+	result, err := polynomial.Encrypt(req.Message, req.N, req.Q, req.H)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, result)
+}
+
+// PolyDecrypt — POST /api/polynomial/decrypt
+func PolyDecrypt(w http.ResponseWriter, r *http.Request) {
+	var req polyDecryptRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "неверный JSON")
+		return
+	}
+	result, err := polynomial.Decrypt(req.Cipher, req.N, req.Q, req.F)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, result)
+}

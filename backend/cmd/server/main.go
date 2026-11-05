@@ -31,7 +31,31 @@ func main() {
 	mux.HandleFunc("POST /api/rsa/decrypt", handlers.RSADecrypt)
 	mux.HandleFunc("POST /api/rsa/attack", handlers.RSAAttack)
 
-	// Healthcheck
+	// Эль-Гамаль
+	mux.HandleFunc("POST /api/elgamal/generate", handlers.ElGamalGenerate)
+	mux.HandleFunc("POST /api/elgamal/encrypt", handlers.ElGamalEncrypt)
+	mux.HandleFunc("POST /api/elgamal/decrypt", handlers.ElGamalDecrypt)
+
+	// Эллиптические кривые
+	mux.HandleFunc("POST /api/ec/generate", handlers.ECGenerate)
+	mux.HandleFunc("POST /api/ec/encrypt", handlers.ECEncrypt)
+	mux.HandleFunc("POST /api/ec/decrypt", handlers.ECDecrypt)
+
+	// Многочлены
+	mux.HandleFunc("POST /api/polynomial/generate", handlers.PolyGenerate)
+	mux.HandleFunc("POST /api/polynomial/encrypt", handlers.PolyEncrypt)
+	mux.HandleFunc("POST /api/polynomial/decrypt", handlers.PolyDecrypt)
+
+	// Числа Мерсена
+	mux.HandleFunc("POST /api/mersenne/compute", handlers.MersenneCompute)
+	mux.HandleFunc("POST /api/mersenne/lucas-lehmer", handlers.MersenneLucasLehmer)
+	mux.HandleFunc("GET /api/mersenne/known", handlers.MersenneKnown)
+
+	// (n−1)-методы
+	mux.HandleFunc("POST /api/nminus1/pollard", handlers.NMinus1Pollard)
+	mux.HandleFunc("POST /api/nminus1/fermat", handlers.NMinus1Fermat)
+	mux.HandleFunc("POST /api/nminus1/pocklington", handlers.NMinus1Pocklington)
+
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.Write([]byte(`{"status":"ok"}`))

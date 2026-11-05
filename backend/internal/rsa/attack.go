@@ -23,16 +23,13 @@ func AttackFactor(nStr, eStr, ciphertext string) (*AttackResult, error) {
 	}
 
 	sqrtN := new(big.Int).Sqrt(n)
-	p := big.NewInt(2)
-	one := big.NewInt(1)
 	two := big.NewInt(2)
 
-	// чётность
 	if new(big.Int).Mod(n, two).Cmp(big.NewInt(0)) == 0 {
 		return finishFactor(n, e, two, ciphertext, steps)
 	}
-	p.SetInt64(3)
 
+	p := big.NewInt(3)
 	for p.Cmp(sqrtN) <= 0 {
 		if new(big.Int).Mod(n, p).Cmp(big.NewInt(0)) == 0 {
 			steps = append(steps, Step{
@@ -41,10 +38,9 @@ func AttackFactor(nStr, eStr, ciphertext string) (*AttackResult, error) {
 			})
 			return finishFactor(n, e, p, ciphertext, steps)
 		}
-		p.Add(p, two) // только нечётные
+		p.Add(p, two)
 	}
 
-	_ = one
 	return nil, errors.New("делители не найдены (n слишком большое для пробного деления)")
 }
 
@@ -65,17 +61,15 @@ func AttackFermat(nStr, eStr, ciphertext string) (*AttackResult, error) {
 	}
 
 	a := new(big.Int).Sqrt(n)
-	// если n не полный квадрат — a = floor(√n)+1
 	if new(big.Int).Mul(a, a).Cmp(n) < 0 {
 		a.Add(a, big.NewInt(1))
 	}
 
-	maxIter := 1_000_000 // защита от бесконечного цикла
+	maxIter := 1_000_000
 	for i := 0; i < maxIter; i++ {
-		b2 := new(big.Int).Sub(new(big.Int).Mul(a, a), n) // a² − n
+		b2 := new(big.Int).Sub(new(big.Int).Mul(a, a), n)
 		b := new(big.Int).Sqrt(b2)
 		if new(big.Int).Mul(b, b).Cmp(b2) == 0 {
-			// нашли: p = a−b, q = a+b
 			p := new(big.Int).Sub(a, b)
 			q := new(big.Int).Add(a, b)
 			steps = append(steps,
@@ -90,7 +84,7 @@ func AttackFermat(nStr, eStr, ciphertext string) (*AttackResult, error) {
 	return nil, errors.New("метод Ферма: не найдено за отведённое число итераций (p и q слишком далеки)")
 }
 
-// AttackSmallE — атака при малом e, когда m^e < n (целочисленный корень).
+// AttackSmallE — атака при малом e, когда m^e < n.
 func AttackSmallE(nStr, eStr, ciphertext string) (*AttackResult, error) {
 	n, ok := new(big.Int).SetString(nStr, 10)
 	if !ok {
@@ -104,10 +98,11 @@ func AttackSmallE(nStr, eStr, ciphertext string) (*AttackResult, error) {
 	if !ok {
 		return nil, errors.New("ошибка парсинга ciphertext")
 	}
+	_ = n
 
 	steps := []Step{
 		{Title: "Метод", Detail: "Атака на малый e (когда m^e < n)"},
-		{Title: "Идея", Detail: "c = m^e ⇒ m = ∛[e]{c} (целочисленный корень)"},
+		{Title: "Идея", Detail: "c = m^e ⇒ m = корень степени e из c"},
 	}
 
 	if !e.IsInt64() || e.Int64() < 2 {
@@ -115,17 +110,11 @@ func AttackSmallE(nStr, eStr, ciphertext string) (*AttackResult, error) {
 	}
 	exp := e.Int64()
 
-	// бинарный поиск целочисленного корня степени exp
 	m := intRoot(c, exp)
 	if m == nil {
 		return nil, errors.New("не удалось извлечь корень")
 	}
 
-	if m.Cmp(n) >= 0 {
-		return nil, errors.New("m ≥ n — атака неприменима")
-	}
-
-	// проверка: m^e == c
 	check := new(big.Int).Exp(m, e, nil)
 	if check.Cmp(c) != 0 {
 		steps = append(steps, Step{
@@ -149,7 +138,7 @@ func AttackSmallE(nStr, eStr, ciphertext string) (*AttackResult, error) {
 	}, nil
 }
 
-// AttackWiener — атака Винера (малый d, d < n^{1/4}/3).
+// AttackWiener — атака Винера (малый d).
 func AttackWiener(nStr, eStr, ciphertext string) (*AttackResult, error) {
 	n, ok := new(big.Int).SetString(nStr, 10)
 	if !ok {
@@ -166,7 +155,6 @@ func AttackWiener(nStr, eStr, ciphertext string) (*AttackResult, error) {
 		{Title: "Идея", Detail: "подходящие дроби e/n → кандидаты k/d"},
 	}
 
-	// цепная дробь для e/n
 	convergents := continuedFraction(e, n)
 	steps = append(steps, Step{
 		Title:  "Подходящие дроби",
@@ -175,24 +163,20 @@ func AttackWiener(nStr, eStr, ciphertext string) (*AttackResult, error) {
 
 	one := big.NewInt(1)
 	for _, frac := range convergents {
-		k, d := frac[0], frac[1]
-		if d.Cmp(one) == 0 {
+		k, dCand := frac[0], frac[1]
+		if dCand.Cmp(one) == 0 {
 			continue
 		}
-		// φ = (e*d − 1) / k  должно быть целым
-		edMinus1 := new(big.Int).Sub(new(big.Int).Mul(e, d), one)
-		if k.Cmp(big.NewInt(0)) == 0 {
+		edMinus1 := new(big.Int).Sub(new(big.Int).Mul(e, dCand), one)
+		if k.Sign() == 0 {
 			continue
 		}
-		if new(big.Int).Mod(edMinus1, k).Cmp(big.NewInt(0)) != 0 {
+		if new(big.Int).Mod(edMinus1, k).Sign() != 0 {
 			continue
 		}
 		phi := new(big.Int).Div(edMinus1, k)
 
-		// уравнение x² − (n−φ+1)x + n = 0
-		// sum = p+q = n − phi + 1
 		sum := new(big.Int).Add(new(big.Int).Sub(n, phi), one)
-		// disc = sum² − 4n
 		disc := new(big.Int).Sub(new(big.Int).Mul(sum, sum), new(big.Int).Lsh(n, 2))
 		if disc.Sign() < 0 {
 			continue
@@ -210,18 +194,16 @@ func AttackWiener(nStr, eStr, ciphertext string) (*AttackResult, error) {
 		}
 
 		steps = append(steps,
-			Step{Title: "Кандидат d", Detail: fmt.Sprintf("d = %s, k = %s", d.String(), k.String())},
+			Step{Title: "Кандидат d", Detail: fmt.Sprintf("d = %s, k = %s", dCand.String(), k.String())},
 			Step{Title: "φ(n)", Detail: phi.String()},
 			Step{Title: "Факторы", Detail: fmt.Sprintf("p = %s, q = %s", p.String(), q.String())},
 		)
 
-		return finishFactorWithD(n, e, p, q, d, ciphertext, steps)
+		return finishFactorWithD(n, e, p, q, dCand, ciphertext, steps)
 	}
 
 	return nil, errors.New("атака Винера не удалась (d недостаточно мал)")
 }
-
-// ——— helpers ———
 
 func finishFactor(n, e, p *big.Int, ciphertext string, steps []Step) (*AttackResult, error) {
 	q := new(big.Int).Div(n, p)
@@ -252,8 +234,10 @@ func finishFactor(n, e, p *big.Int, ciphertext string, steps []Step) (*AttackRes
 		if ok {
 			m := new(big.Int).Exp(c, d, n)
 			result.Plaintext = string(m.Bytes())
-			steps = append(steps, Step{Title: "Расшифровка", Detail: "plaintext = \"" + result.Plaintext + "\""})
-			result.Steps = steps
+			result.Steps = append(result.Steps, Step{
+				Title:  "Расшифровка",
+				Detail: "plaintext = \"" + result.Plaintext + "\"",
+			})
 		}
 	}
 
@@ -269,6 +253,7 @@ func finishFactorWithD(n, e, p, q, d *big.Int, ciphertext string, steps []Step) 
 		Details: "ключ восстановлен атакой Винера",
 		Steps:   steps,
 	}
+	_ = e
 
 	if ciphertext != "" {
 		c, ok := new(big.Int).SetString(ciphertext, 10)
@@ -281,11 +266,9 @@ func finishFactorWithD(n, e, p, q, d *big.Int, ciphertext string, steps []Step) 
 			})
 		}
 	}
-	_ = e
 	return result, nil
 }
 
-// intRoot — целочисленный корень степени exp из x (бинарный поиск).
 func intRoot(x *big.Int, exp int64) *big.Int {
 	if x.Sign() < 0 {
 		return nil
@@ -311,11 +294,9 @@ func intRoot(x *big.Int, exp int64) *big.Int {
 			high.Sub(mid, big.NewInt(1))
 		}
 	}
-	// ближайший снизу
 	return high
 }
 
-// continuedFraction — подходящие дроби для a/b.
 func continuedFraction(a, b *big.Int) [][2]*big.Int {
 	var cf []*big.Int
 	aa, bb := new(big.Int).Set(a), new(big.Int).Set(b)
@@ -326,10 +307,9 @@ func continuedFraction(a, b *big.Int) [][2]*big.Int {
 		aa, bb = bb, new(big.Int).Mod(aa, bb)
 	}
 
-	// подходящие дроби hₙ/kₙ
 	var result [][2]*big.Int
-	h1, h2 := big.NewInt(0), big.NewInt(1) // h₋₂, h₋₁
-	k1, k2 := big.NewInt(1), big.NewInt(0) // k₋₂, k₋₁
+	h1, h2 := big.NewInt(0), big.NewInt(1)
+	k1, k2 := big.NewInt(1), big.NewInt(0)
 
 	for _, q := range cf {
 		h := new(big.Int).Add(new(big.Int).Mul(q, h2), h1)
