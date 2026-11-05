@@ -7,7 +7,6 @@ import (
 )
 
 // Generate создаёт пару ключей RSA.
-// bits — размер модуля n в битах (для демо атак бери 32–64, для «нормальных» — 256+).
 func Generate(bits int) (*KeyPair, error) {
 	if bits < 20 {
 		bits = 20
