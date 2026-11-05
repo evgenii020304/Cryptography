@@ -2,41 +2,19 @@ import { useState } from 'react'
 import { apiPost, apiGet } from '../utils/api'
 
 type Step = { title: string; detail: string }
-
-type NumberResult = {
-  p: number
-  value: string
-  bits: number
-  steps?: Step[]
-}
-
-type PrimalityResult = {
-  p: number
-  isPrime: boolean
-  method: string
-  value?: string
-  details?: string
-  steps?: Step[]
-}
-
-type ListResult = {
-  exponents: number[]
-  note: string
-  steps?: Step[]
-}
-
+type NumberResult = { p: number; value: string; bits: number; steps?: Step[] }
+type PrimalityResult = { p: number; isPrime: boolean; method: string; value?: string; details?: string; steps?: Step[] }
+type ListResult = { exponents: number[]; note: string; steps?: Step[] }
 type Tab = 'compute' | 'lucas' | 'known'
 
 function StepsList({ steps }: { steps?: Step[] }) {
   if (!steps?.length) return null
   return (
-    <div className="steps-block">
-      <div className="result-label">Ход решения</div>
+    <div className="island">
+      <div className="island-title">Ход решения</div>
       {steps.map((s, i) => (
         <div key={i} className="result">
-          <div className="result-label">
-            {i + 1}. {s.title}
-          </div>
+          <div className="result-label">{i + 1}. {s.title}</div>
           <div className="mono">{s.detail}</div>
         </div>
       ))}
@@ -44,9 +22,14 @@ function StepsList({ steps }: { steps?: Step[] }) {
   )
 }
 
-function ErrorBox({ message }: { message: string | null }) {
+function ErrorIsland({ message }: { message: string | null }) {
   if (!message) return null
-  return <div className="error-box">{message}</div>
+  return (
+    <div className="island error-island">
+      <div className="island-title">Ошибка</div>
+      <div>{message}</div>
+    </div>
+  )
 }
 
 function Loader({ text }: { text: string }) {
@@ -84,9 +67,10 @@ export default function MersennePage() {
       <div className="card">
         <h2>Числа Мерсена</h2>
         <p>
-          Число Мерсена: <code>M_p = 2^p − 1</code>. Вычисление, тест Люка–Лемера на
-          простоту и список известных показателей. Backend — Go (
-          <code>internal/mersenne</code>).
+          Числа вида M_p = 2^p − 1 изучаются со времён Марена Мерсена. Если M_p простое, то
+          показатель p тоже должен быть простым; обратное неверно. Для проверки простоты M_p
+          при простом p применяют детерминированный тест Люка–Лемера: последовательность
+          s₀ = 4, sᵢ₊₁ = sᵢ² − 2 mod M_p, и M_p простое тогда и только тогда, когда s_(p−2) ≡ 0.
         </p>
       </div>
 
@@ -104,20 +88,12 @@ export default function MersennePage() {
 
       {tab === 'compute' && (
         <div className="card">
-          <h3>Вычислить M_p</h3>
-          <ErrorBox message={error} />
-          {loading && <Loader text="Вычисление 2^p − 1…" />}
+          <h3>Вычисление M_p</h3>
+          {loading && <Loader text="Вычисление…" />}
           <div className="form-row">
             <div className="form-group">
               <label>Показатель p</label>
-              <input
-                type="number"
-                min={2}
-                max={4096}
-                value={p}
-                disabled={loading}
-                onChange={(e) => setP(Number(e.target.value))}
-              />
+              <input type="number" min={2} max={4096} value={p} disabled={loading} onChange={(e) => setP(Number(e.target.value))} />
             </div>
             <div className="form-group">
               <label>&nbsp;</label>
@@ -127,30 +103,28 @@ export default function MersennePage() {
                 disabled={loading}
                 onClick={() =>
                   run(async () => {
-                    const data = await apiPost<NumberResult>('/api/mersenne/compute', { p })
-                    setNumberRes(data)
+                    setNumberRes(await apiPost<NumberResult>('/api/mersenne/compute', { p }))
                   })
                 }
               >
-                {loading && <span className="spinner" />}
                 Вычислить
               </button>
             </div>
           </div>
-          <p style={{ fontSize: 13, color: 'var(--text-muted)' }}>
-            API: <code>POST /api/mersenne/compute</code> → реализовано в{' '}
-            <code>mersenne.Compute</code>
-          </p>
+          <ErrorIsland message={error} />
           {numberRes && (
             <>
-              <div className="form-row" style={{ marginTop: 12 }}>
-                <div className="form-group">
-                  <label>M_p</label>
-                  <textarea readOnly className="mono" rows={3} value={numberRes.value} />
-                </div>
-                <div className="form-group">
-                  <label>Бит</label>
-                  <input readOnly className="mono" value={String(numberRes.bits)} />
+              <div className="island">
+                <div className="island-title">Результат</div>
+                <div className="form-row">
+                  <div className="form-group">
+                    <label>M_p</label>
+                    <textarea readOnly className="mono" rows={3} value={numberRes.value} />
+                  </div>
+                  <div className="form-group">
+                    <label>Бит</label>
+                    <input readOnly className="mono" value={String(numberRes.bits)} />
+                  </div>
                 </div>
               </div>
               <StepsList steps={numberRes.steps} />
@@ -162,19 +136,11 @@ export default function MersennePage() {
       {tab === 'lucas' && (
         <div className="card">
           <h3>Тест Люка–Лемера</h3>
-          <ErrorBox message={error} />
-          {loading && <Loader text="Тест Люка–Лемера…" />}
+          {loading && <Loader text="Тест…" />}
           <div className="form-row">
             <div className="form-group">
-              <label>Показатель p (простое)</label>
-              <input
-                type="number"
-                min={2}
-                max={1024}
-                value={p}
-                disabled={loading}
-                onChange={(e) => setP(Number(e.target.value))}
-              />
+              <label>Показатель p</label>
+              <input type="number" min={2} max={1024} value={p} disabled={loading} onChange={(e) => setP(Number(e.target.value))} />
             </div>
             <div className="form-group">
               <label>&nbsp;</label>
@@ -184,30 +150,33 @@ export default function MersennePage() {
                 disabled={loading}
                 onClick={() =>
                   run(async () => {
-                    const data = await apiPost<PrimalityResult>('/api/mersenne/lucas-lehmer', { p })
-                    setPrimeRes(data)
+                    setPrimeRes(await apiPost<PrimalityResult>('/api/mersenne/lucas-lehmer', { p }))
                   })
                 }
               >
-                {loading && <span className="spinner" />}
                 Проверить
               </button>
             </div>
           </div>
-          <p style={{ fontSize: 13, color: 'var(--text-muted)' }}>
-            s₀=4, sᵢ₊₁=sᵢ²−2 mod M_p; M_p простое ⇔ sₚ₋₂ ≡ 0. Код:{' '}
-            <code>mersenne.LucasLehmer</code>
-          </p>
+          <ErrorIsland message={error} />
           {primeRes && (
             <>
-              <div className="result" style={{ marginTop: 12 }}>
-                <div className="result-label">
-                  Результат: {primeRes.isPrime ? 'простое' : 'составное / не прошло тест'}
-                </div>
+              <div className="island">
+                <div className="island-title">Результат</div>
                 <div className="mono">
-                  method = {primeRes.method}
-                  {primeRes.details ? `\n${primeRes.details}` : ''}
-                  {primeRes.value ? `\nM_p = ${primeRes.value}` : ''}
+                  {primeRes.isPrime ? 'M_p простое' : 'M_p составное / тест не пройден'}
+                  {primeRes.details && (
+                    <>
+                      <br />
+                      {primeRes.details}
+                    </>
+                  )}
+                  {primeRes.value && (
+                    <>
+                      <br />
+                      M_p = {primeRes.value}
+                    </>
+                  )}
                 </div>
               </div>
               <StepsList steps={primeRes.steps} />
@@ -218,31 +187,26 @@ export default function MersennePage() {
 
       {tab === 'known' && (
         <div className="card">
-          <h3>Известные показатели простых Мерсена</h3>
-          <ErrorBox message={error} />
-          {loading && <Loader text="Загрузка списка…" />}
+          <h3>Известные показатели</h3>
+          {loading && <Loader text="Загрузка…" />}
           <button
             className="btn btn-primary"
             disabled={loading}
             onClick={() =>
               run(async () => {
-                const data = await apiGet<ListResult>('/api/mersenne/known')
-                setListRes(data)
+                setListRes(await apiGet<ListResult>('/api/mersenne/known'))
               })
             }
           >
-            {loading && <span className="spinner" />}
             Загрузить список
           </button>
-          <p style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 10 }}>
-            API: <code>GET /api/mersenne/known</code> → <code>mersenne.KnownExponents</code>
-          </p>
+          <ErrorIsland message={error} />
           {listRes && (
             <>
-              <div className="result" style={{ marginTop: 12 }}>
-                <div className="result-label">Показатели p</div>
+              <div className="island">
+                <div className="island-title">Показатели p</div>
                 <div className="mono">{listRes.exponents?.join(', ')}</div>
-                {listRes.note && <div style={{ marginTop: 8 }}>{listRes.note}</div>}
+                {listRes.note && <p style={{ marginTop: 10, color: 'var(--text-muted)', fontSize: 13 }}>{listRes.note}</p>}
               </div>
               <StepsList steps={listRes.steps} />
             </>

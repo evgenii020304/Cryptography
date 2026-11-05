@@ -27,3 +27,12 @@ type DecryptResult struct {
 	Plaintext string `json:"plaintext"`
 	Steps     []Step `json:"steps"`
 }
+
+// AttackResult — результат атаки на Эль-Гамаля
+type AttackResult struct {
+	Method    string `json:"method"`
+	Secret    string `json:"secret,omitempty"` // найденный x или k
+	Plaintext string `json:"plaintext,omitempty"`
+	Details   string `json:"details,omitempty"`
+	Steps     []Step `json:"steps"`
+}

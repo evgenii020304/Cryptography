@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react'
 
-/** Мягкое розово-фиолетовое свечение у курсора */
 export default function CursorGlow() {
   const ref = useRef<HTMLDivElement>(null)
 
@@ -24,7 +23,6 @@ export default function CursorGlow() {
 
     window.addEventListener('mousemove', onMove, { passive: true })
     document.documentElement.addEventListener('mouseleave', onLeave)
-
     return () => {
       window.removeEventListener('mousemove', onMove)
       document.documentElement.removeEventListener('mouseleave', onLeave)

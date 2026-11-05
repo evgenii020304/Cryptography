@@ -27,3 +27,11 @@ type DecryptResult struct {
 	Plaintext string `json:"plaintext,omitempty"`
 	Steps     []Step `json:"steps"`
 }
+
+// AttackResult — результат атаки на многочленную схему
+type AttackResult struct {
+	Method  string `json:"method"`
+	Secret  string `json:"secret,omitempty"`
+	Details string `json:"details,omitempty"`
+	Steps   []Step `json:"steps"`
+}

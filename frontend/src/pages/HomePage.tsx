@@ -5,43 +5,37 @@ const topics = [
     path: '/rsa',
     num: 1,
     title: 'RSA',
-    desc: 'Криптосистема RSA и алгоритмы атаки на систему',
-    done: true,
+    desc: 'Асимметричное шифрование на факторизации модуля n = p·q, атаки на слабые ключи',
   },
   {
     path: '/elgamal',
     num: 2,
     title: 'Эль-Гамаль',
-    desc: 'Криптосистема Эль-Гамаля (дискретный логарифм)',
-    done: true,
+    desc: 'Шифрование на задаче дискретного логарифма в группе Z_p*',
   },
   {
     path: '/ec',
     num: 3,
     title: 'Эллиптические кривые',
-    desc: 'Криптосистема на эллиптических кривых (EC-ElGamal)',
-    done: true,
+    desc: 'EC-ElGamal: арифметика точек и дискретное логарифмирование на кривой',
   },
   {
     path: '/polynomial',
     num: 4,
     title: 'Многочлены',
-    desc: 'Криптосистема с использованием многочленов',
-    done: true,
+    desc: 'Учебная схема в кольце Z_q[x]/(x^n − 1), идеи решёточных конструкций',
   },
   {
     path: '/mersenne',
     num: 5,
     title: 'Числа Мерсена',
-    desc: 'M_p = 2^p − 1, тест Люка–Лемера',
-    done: false,
+    desc: 'M_p = 2^p − 1 и тест Люка–Лемера на простоту',
   },
   {
     path: '/nminus1',
     num: 6,
     title: '(n−1)-методы',
-    desc: 'Поллард p−1, тест Ферма, признак Поклингтона',
-    done: false,
+    desc: 'Поллард p−1, тест Ферма и признак Поклингтона',
   },
 ]
 
@@ -51,26 +45,19 @@ export default function HomePage() {
       <div className="card">
         <h2>Математические основы криптологии</h2>
         <p>
-          Портфолио заданий по криптографическим методам. Backend — Go, Frontend —
-          React + TypeScript. Выберите раздел ниже.
+          Интерактивное портфолио: генерация ключей, шифрование и разбор хода решения
+          для классических криптосистем и теоретико-числовых методов. Backend — Go,
+          интерфейс — React.
         </p>
       </div>
 
       <div className="topic-list">
         {topics.map((t) => (
-          <Link key={t.path} to={t.path} className={`topic-link${t.done ? ' done' : ''}`}>
+          <Link key={t.path} to={t.path} className="topic-link">
             <div className="topic-num">{t.num}</div>
             <div className="topic-body">
               <div className="topic-title">{t.title}</div>
               <div className="topic-desc">{t.desc}</div>
-            </div>
-            <div className="topic-status">
-              <span className={`badge ${t.done ? 'badge-ready' : 'badge-soon'}`}>
-                {t.done ? 'Готово' : 'TODO (Go)'}
-              </span>
-              <span className={`check ${t.done ? 'yes' : 'no'}`}>
-                {t.done ? '✓' : '–'}
-              </span>
             </div>
           </Link>
         ))}

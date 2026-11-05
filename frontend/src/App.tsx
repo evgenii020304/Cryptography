@@ -28,7 +28,6 @@ function App() {
           <NavLink to="/" className="logo">
             <span>Crypto</span> Lab
           </NavLink>
-
           <nav className="nav">
             {topics.map((t) => (
               <NavLink
@@ -54,6 +53,17 @@ function App() {
           <Route path="/nminus1" element={<NMinusOnePage />} />
         </Routes>
       </main>
+
+      <footer className="footer">
+        <div className="footer-inner">
+          <div>
+            Выполнил: <strong>Наумов Е.М.</strong>
+          </div>
+          <div>
+            НГТУ им. Р.Е. Алексеева · кафедра ИСУ
+          </div>
+        </div>
+      </footer>
     </div>
   )
 }

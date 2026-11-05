@@ -35,16 +35,19 @@ func main() {
 	mux.HandleFunc("POST /api/elgamal/generate", handlers.ElGamalGenerate)
 	mux.HandleFunc("POST /api/elgamal/encrypt", handlers.ElGamalEncrypt)
 	mux.HandleFunc("POST /api/elgamal/decrypt", handlers.ElGamalDecrypt)
+	mux.HandleFunc("POST /api/elgamal/attack", handlers.ElGamalAttack)
 
 	// Эллиптические кривые
 	mux.HandleFunc("POST /api/ec/generate", handlers.ECGenerate)
 	mux.HandleFunc("POST /api/ec/encrypt", handlers.ECEncrypt)
 	mux.HandleFunc("POST /api/ec/decrypt", handlers.ECDecrypt)
+	mux.HandleFunc("POST /api/ec/attack", handlers.ECAttack)
 
 	// Многочлены
 	mux.HandleFunc("POST /api/polynomial/generate", handlers.PolyGenerate)
 	mux.HandleFunc("POST /api/polynomial/encrypt", handlers.PolyEncrypt)
 	mux.HandleFunc("POST /api/polynomial/decrypt", handlers.PolyDecrypt)
+	mux.HandleFunc("POST /api/polynomial/attack", handlers.PolyAttack)
 
 	// Числа Мерсена
 	mux.HandleFunc("POST /api/mersenne/compute", handlers.MersenneCompute)

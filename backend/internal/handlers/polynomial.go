@@ -73,3 +73,27 @@ func PolyDecrypt(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, result)
 }
+
+type polyAttackRequest struct {
+	Method string `json:"method"`
+	N      int    `json:"n"`
+	Q      int    `json:"q"`
+	H      []int  `json:"h"`
+	Cipher []int  `json:"cipher"`
+	F      []int  `json:"f"`
+}
+
+// PolyAttack — POST /api/polynomial/attack
+func PolyAttack(w http.ResponseWriter, r *http.Request) {
+	var req polyAttackRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "неверный JSON")
+		return
+	}
+	result, err := polynomial.Attack(req.Method, req.N, req.Q, req.H, req.Cipher, req.F, "")
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, result)
+}

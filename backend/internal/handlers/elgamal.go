@@ -69,3 +69,29 @@ func ElGamalDecrypt(w http.ResponseWriter, r *http.Request) {
 	}
 	writeJSON(w, http.StatusOK, result)
 }
+
+type elgamalAttackRequest struct {
+	Method string `json:"method"`
+	P      string `json:"p"`
+	G      string `json:"g"`
+	Y      string `json:"y"`
+	A      string `json:"a"`
+	B      string `json:"b"`
+	A2     string `json:"a2"`
+	B2     string `json:"b2"`
+}
+
+// ElGamalAttack — POST /api/elgamal/attack
+func ElGamalAttack(w http.ResponseWriter, r *http.Request) {
+	var req elgamalAttackRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "неверный JSON")
+		return
+	}
+	result, err := elgamal.Attack(req.Method, req.P, req.G, req.Y, req.A, req.B, req.A2, req.B2)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, result)
+}

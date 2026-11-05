@@ -41,3 +41,11 @@ type DecryptResult struct {
 	MVal      string `json:"mVal,omitempty"`
 	Steps     []Step `json:"steps"`
 }
+
+// AttackResult — результат атаки на ЭК
+type AttackResult struct {
+	Method  string `json:"method"`
+	Secret  string `json:"secret,omitempty"`
+	Details string `json:"details,omitempty"`
+	Steps   []Step `json:"steps"`
+}

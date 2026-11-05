@@ -2,37 +2,35 @@ import { useState } from 'react'
 import { apiPost } from '../utils/api'
 
 type Step = { title: string; detail: string }
-type Tab = 'keys' | 'crypto'
+type Tab = 'keys' | 'crypto' | 'attack'
+type KeyPair = { n: number; q: number; f: number[]; h: number[]; steps?: Step[] }
+type EncryptResult = { cipher: number[]; steps?: Step[] }
+type DecryptResult = { coeffs: number[]; plaintext?: string; steps?: Step[] }
+type AttackResult = { method: string; secret?: string; details?: string; steps?: Step[] }
 
-type KeyPair = {
-  n: number
-  q: number
-  f: number[]
-  h: number[]
-  steps?: Step[]
-}
-
-type EncryptResult = {
-  cipher: number[]
-  steps?: Step[]
-}
-
-type DecryptResult = {
-  coeffs: number[]
-  plaintext?: string
-  steps?: Step[]
-}
+const MORE_ATTACKS = [
+  {
+    name: 'Gröbner Basis',
+    desc: 'Сведение системы полиномиальных уравнений к базису Грёбнера. Мощный, но дорогой инструмент алгебраического криптоанализа.',
+  },
+  {
+    name: 'XL-атака',
+    desc: 'Уравнения умножают на мономы, расширяя систему до разрешимой линейной. Применяется к многочленным схемам подписи/шифрования.',
+  },
+  {
+    name: 'MinRank',
+    desc: 'Поиск матрицы малого ранга, связанной с секретным ключом (типично для HFE-подобных конструкций).',
+  },
+]
 
 function StepsList({ steps }: { steps?: Step[] }) {
   if (!steps?.length) return null
   return (
-    <div className="steps-block">
-      <div className="result-label">Ход решения</div>
+    <div className="island">
+      <div className="island-title">Ход решения</div>
       {steps.map((s, i) => (
         <div key={i} className="result">
-          <div className="result-label">
-            {i + 1}. {s.title}
-          </div>
+          <div className="result-label">{i + 1}. {s.title}</div>
           <div className="mono">{s.detail}</div>
         </div>
       ))}
@@ -40,9 +38,14 @@ function StepsList({ steps }: { steps?: Step[] }) {
   )
 }
 
-function ErrorBox({ message }: { message: string | null }) {
+function ErrorIsland({ message }: { message: string | null }) {
   if (!message) return null
-  return <div className="error-box">{message}</div>
+  return (
+    <div className="island error-island">
+      <div className="island-title">Ошибка</div>
+      <div>{message}</div>
+    </div>
+  )
 }
 
 function Loader({ text }: { text: string }) {
@@ -56,13 +59,15 @@ function Loader({ text }: { text: string }) {
 
 export default function PolynomialPage() {
   const [tab, setTab] = useState<Tab>('keys')
-  const [n, setN] = useState(8)
+  const [attackTab, setAttackTab] = useState<'brute_r' | 'linearization' | 'differential' | 'more'>('brute_r')
+  const [n, setN] = useState(6)
   const [q, setQ] = useState(67)
   const [keys, setKeys] = useState<KeyPair | null>(null)
   const [message, setMessage] = useState('hi')
   const [cipher, setCipher] = useState<number[] | null>(null)
   const [encSteps, setEncSteps] = useState<Step[]>()
   const [dec, setDec] = useState<DecryptResult | null>(null)
+  const [attackRes, setAttackRes] = useState<AttackResult | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
 
@@ -81,10 +86,10 @@ export default function PolynomialPage() {
   return (
     <div className="content wide">
       <div className="card">
-        <h2>4. Криптосистема на многочленах</h2>
+        <h2>Многочлены</h2>
         <p>
-          Кольцо Z_q[x]/(x^n − 1). Backend: <code>POST /api/polynomial/*</code> →{' '}
-          <code>internal/polynomial</code>.
+          Учебная схема в Z_q[x]/(x^n − 1): c = r·h + m. Ниже — параметры, шифрование и атаки:
+          перебор малого r, идея линеаризации и дифференциальный взгляд.
         </p>
       </div>
 
@@ -95,17 +100,19 @@ export default function PolynomialPage() {
         <button type="button" className={`tab${tab === 'crypto' ? ' active' : ''}`} onClick={() => setTab('crypto')}>
           Шифрование
         </button>
+        <button type="button" className={`tab${tab === 'attack' ? ' active' : ''}`} onClick={() => setTab('attack')}>
+          Атаки
+        </button>
       </div>
 
       {tab === 'keys' && (
         <div className="card">
           <h3>Параметры</h3>
-          <ErrorBox message={error} />
           {loading && <Loader text="Генерация…" />}
           <div className="form-row">
             <div className="form-group">
               <label>n</label>
-              <input type="number" min={2} value={n} disabled={loading} onChange={(e) => setN(Number(e.target.value))} />
+              <input type="number" min={2} max={10} value={n} disabled={loading} onChange={(e) => setN(Number(e.target.value))} />
             </div>
             <div className="form-group">
               <label>q</label>
@@ -117,35 +124,27 @@ export default function PolynomialPage() {
             disabled={loading}
             onClick={() =>
               run(async () => {
-                const data = await apiPost<KeyPair>('/api/polynomial/generate', { n, q })
-                setKeys(data)
+                setKeys(await apiPost<KeyPair>('/api/polynomial/generate', { n, q }))
                 setCipher(null)
-                setDec(null)
-                setEncSteps(undefined)
+                setAttackRes(null)
               })
             }
           >
-            {loading && <span className="spinner" />}
             Сгенерировать
           </button>
-          <p style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 10 }}>
-            Реализуй <code>polynomial.Generate</code> (и <code>Add</code>/<code>Mul</code>).
-          </p>
+          <ErrorIsland message={error} />
           {keys && (
             <>
-              <div className="form-row" style={{ marginTop: 14 }}>
+              <div className="island">
+                <div className="island-title">Параметры</div>
                 <div className="form-group">
-                  <label>n, q</label>
-                  <input readOnly className="mono" value={`n=${keys.n}, q=${keys.q}`} />
+                  <label>f</label>
+                  <input readOnly className="mono" value={keys.f.join(', ')} />
                 </div>
                 <div className="form-group">
-                  <label>f (секрет)</label>
-                  <input readOnly className="mono" value={keys.f?.join(', ')} />
+                  <label>h</label>
+                  <input readOnly className="mono" value={keys.h.join(', ')} />
                 </div>
-              </div>
-              <div className="form-group">
-                <label>h (открытый)</label>
-                <input readOnly className="mono" value={keys.h?.join(', ')} />
               </div>
               <StepsList steps={keys.steps} />
             </>
@@ -155,10 +154,9 @@ export default function PolynomialPage() {
 
       {tab === 'crypto' && (
         <div className="card">
-          <h3>Шифрование / расшифрование</h3>
-          <ErrorBox message={error} />
-          {loading && <Loader text="Запрос к backend…" />}
-          {!keys && <p style={{ color: 'var(--text-muted)' }}>Сначала сгенерируйте параметры.</p>}
+          <h3>Шифрование</h3>
+          {loading && <Loader text="Запрос…" />}
+          {!keys && <p style={{ color: 'var(--text-muted)' }}>Сначала параметры.</p>}
           <div className="form-group">
             <label>Сообщение</label>
             <input value={message} disabled={!keys || loading} onChange={(e) => setMessage(e.target.value)} />
@@ -182,7 +180,6 @@ export default function PolynomialPage() {
                 })
               }
             >
-              {loading && <span className="spinner" />}
               Зашифровать
             </button>
             <button
@@ -191,35 +188,136 @@ export default function PolynomialPage() {
               onClick={() =>
                 run(async () => {
                   if (!keys || !cipher) return
-                  const data = await apiPost<DecryptResult>('/api/polynomial/decrypt', {
-                    cipher,
-                    n: keys.n,
-                    q: keys.q,
-                    f: keys.f,
-                  })
-                  setDec(data)
+                  setDec(
+                    await apiPost<DecryptResult>('/api/polynomial/decrypt', {
+                      cipher,
+                      n: keys.n,
+                      q: keys.q,
+                      f: keys.f,
+                    }),
+                  )
                 })
               }
             >
               Расшифровать
             </button>
           </div>
+          <ErrorIsland message={error} />
           {cipher && (
-            <div className="form-group" style={{ marginTop: 14 }}>
-              <label>cipher[]</label>
-              <input readOnly className="mono" value={cipher.join(', ')} />
+            <div className="island">
+              <div className="island-title">cipher</div>
+              <div className="mono">{cipher.join(', ')}</div>
             </div>
           )}
           <StepsList steps={encSteps} />
           {dec && (
-            <>
-              <div className="result" style={{ marginTop: 12 }}>
-                <div className="result-label">Результат</div>
-                <div className="mono">
-                  {dec.plaintext ?? dec.coeffs?.join(', ')}
+            <div className="island">
+              <div className="island-title">Результат</div>
+              <div className="mono">{dec.plaintext}</div>
+            </div>
+          )}
+          <StepsList steps={dec?.steps} />
+        </div>
+      )}
+
+      {tab === 'attack' && (
+        <div className="card">
+          <h3>Атаки</h3>
+          <p style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 12 }}>
+            Атакуем открытый h и шифротекст c, полученные на предыдущих вкладках (секрет f в запрос
+            brute_r / linearization не обязателен — ищем структуру сообщения/шума).
+          </p>
+          <div className="tabs" style={{ marginBottom: 16 }}>
+            <button type="button" className={`tab${attackTab === 'brute_r' ? ' active' : ''}`} onClick={() => { setAttackTab('brute_r'); setAttackRes(null) }}>
+              Перебор r
+            </button>
+            <button type="button" className={`tab${attackTab === 'linearization' ? ' active' : ''}`} onClick={() => { setAttackTab('linearization'); setAttackRes(null) }}>
+              Линеаризация
+            </button>
+            <button type="button" className={`tab${attackTab === 'differential' ? ' active' : ''}`} onClick={() => { setAttackTab('differential'); setAttackRes(null) }}>
+              Дифференц.
+            </button>
+            <button type="button" className={`tab${attackTab === 'more' ? ' active' : ''}`} onClick={() => setAttackTab('more')}>
+              Ещё
+            </button>
+          </div>
+
+          {attackTab === 'more' && (
+            <div className="island">
+              <div className="island-title">Другие атаки</div>
+              {MORE_ATTACKS.map((x) => (
+                <div key={x.name} className="result">
+                  <div className="result-label">{x.name}</div>
+                  <div>{x.desc}</div>
                 </div>
-              </div>
-              <StepsList steps={dec.steps} />
+              ))}
+            </div>
+          )}
+
+          {attackTab !== 'more' && (
+            <>
+              {!keys && <p style={{ color: 'var(--text-muted)' }}>Сначала сгенерируйте параметры.</p>}
+              {keys && (
+                <div className="island">
+                  <div className="island-title">Данные под атакой</div>
+                  <div className="mono" style={{ fontSize: 12, lineHeight: 1.6 }}>
+                    n = {keys.n}, q = {keys.q}
+                    <br />
+                    h = [{keys.h.join(', ')}]
+                    <br />
+                    c = [{cipher ? cipher.join(', ') : '— сначала зашифруйте на вкладке «Шифрование»'}]
+                    <br />
+                    <span style={{ color: 'var(--ctp-overlay1)' }}>f (секрет, для справки) = [{keys.f.join(', ')}]</span>
+                  </div>
+                </div>
+              )}
+              <button
+                className="btn btn-danger"
+                style={{ marginTop: 12 }}
+                disabled={loading || !keys || (attackTab === 'brute_r' && !cipher)}
+                onClick={() =>
+                  run(async () => {
+                    if (!keys) return
+                    setAttackRes(null)
+                    setAttackRes(
+                      await apiPost<AttackResult>('/api/polynomial/attack', {
+                        method: attackTab,
+                        n: keys.n,
+                        q: keys.q,
+                        h: keys.h,
+                        cipher: cipher ?? [],
+                        f: keys.f,
+                      }),
+                    )
+                  })
+                }
+              >
+                Атаковать эти данные
+              </button>
+              <ErrorIsland message={error} />
+              {attackRes && (
+                <>
+                  <div className="island">
+                    <div className="island-title">Что удалось извлечь</div>
+                    <div className="mono" style={{ lineHeight: 1.7 }}>
+                      метод: {attackRes.method}
+                      {attackRes.secret && (
+                        <>
+                          <br />
+                          результат: {attackRes.secret}
+                        </>
+                      )}
+                      {attackRes.details && (
+                        <>
+                          <br />
+                          {attackRes.details}
+                        </>
+                      )}
+                    </div>
+                  </div>
+                  <StepsList steps={attackRes.steps} />
+                </>
+              )}
             </>
           )}
         </div>
