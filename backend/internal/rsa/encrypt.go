@@ -7,9 +7,7 @@ import (
 )
 
 // Encrypt реализует шифрование RSA: c = m^e mod n.
-//
-// message кодируется в целое m байтами UTF-8 (big-endian).
-// Требование: 0 ≤ m < n, иначе сообщение не влезает в один блок.
+// Сообщение кодируется в целое число m байтами UTF-8 (big-endian).
 func Encrypt(message, nStr, eStr string) (*EncryptResult, error) {
 	n, ok := new(big.Int).SetString(nStr, 10)
 	if !ok {
@@ -19,39 +17,55 @@ func Encrypt(message, nStr, eStr string) (*EncryptResult, error) {
 	if !ok {
 		return nil, errors.New("ошибка парсинга e")
 	}
-
-	// текст → число
-	m := new(big.Int).SetBytes([]byte(message))
-	if m.Cmp(n) >= 0 {
-		return nil, errors.New("сообщение слишком длинное для n (увеличьте bits при генерации ключей)")
+	if n.Cmp(big.NewInt(1)) <= 0 {
+		return nil, errors.New("n должно быть больше 1")
+	}
+	if e.Sign() <= 0 {
+		return nil, errors.New("e должно быть положительным")
 	}
 
-	// модульное возведение в степень
+	m := new(big.Int).SetBytes([]byte(message))
+
+	// Для одного блока RSA требуется 0 ≤ m < n.
+	if m.Sign() < 0 || m.Cmp(n) >= 0 {
+		return nil, errors.New("сообщение слишком длинное для n: должно выполняться m < n")
+	}
+
 	c := new(big.Int).Exp(m, e, n)
 
 	return &EncryptResult{
 		Ciphertext: c.String(),
 		Steps: []Step{
 			{
-				Title: "Кодирование сообщения",
+				Title: "1. Кодирование сообщения в число",
 				Detail: fmt.Sprintf(
-					"Байты сообщения %q интерпретируем как целое число (big-endian): m = %s.",
+					"Текст преобразуется в целое число: байты UTF-8 интерпретируются как big-endian.\n"+
+						"Исходное сообщение: %q\n"+
+						"Полученное число: m = %s\n"+
+						"Это классический «учебный» способ; в реальных системах используют padding (OAEP и т.п.).",
 					message, m.String(),
 				),
 			},
 			{
-				Title: "Проверка m < n",
+				Title: "2. Проверка условия 0 ≤ m < n",
 				Detail: fmt.Sprintf(
-					"Для корректного RSA-блока нужно 0 ≤ m < n. Здесь m = %s, n = %s → условие выполнено.",
+					"RSA работает с числами строго меньше модуля. Если m ≥ n, сообщение нужно разбивать на блоки или увеличивать ключ.\n"+
+						"Здесь m = %s, n = %s — условие выполнено.",
 					m.String(), n.String(),
 				),
 			},
 			{
-				Title: "Шифрование c = m^e mod n",
+				Title: "3. Шифрование: c = m^e mod n",
 				Detail: fmt.Sprintf(
-					"Возводим m в степень открытой экспоненты e = %s по модулю n: c = %s. "+
-						"Без знания d (или факторизации n) восстановить m из c сложно.",
-					e.String(), c.String(),
+					"Основная операция RSA — модульное возведение в степень:\n"+
+						"c ≡ m^e (mod n)\n"+
+						"Подставляем значения:\n"+
+						"m = %s\n"+
+						"e = %s (открытая экспонента)\n"+
+						"n = %s\n"+
+						"Результат: ciphertext c = %s\n"+
+						"Вычислить c, зная только открытый ключ (n, e), легко. Восстановить m без знания d (или факторизации n) — сложно.",
+					m.String(), e.String(), n.String(), c.String(),
 				),
 			},
 		},
@@ -72,8 +86,19 @@ func Decrypt(ciphertext, nStr, dStr string) (*DecryptResult, error) {
 	if !ok {
 		return nil, errors.New("ошибка парсинга ciphertext")
 	}
+	if n.Cmp(big.NewInt(1)) <= 0 {
+		return nil, errors.New("n должно быть больше 1")
+	}
+	if d.Sign() <= 0 {
+		return nil, errors.New("d должно быть положительным")
+	}
+	if c.Sign() < 0 {
+		return nil, errors.New("ciphertext не может быть отрицательным")
+	}
+	if c.Cmp(n) >= 0 {
+		return nil, errors.New("ciphertext должно быть меньше n")
+	}
 
-	// m = c^d mod n
 	m := new(big.Int).Exp(c, d, n)
 	plaintext := string(m.Bytes())
 
@@ -81,21 +106,31 @@ func Decrypt(ciphertext, nStr, dStr string) (*DecryptResult, error) {
 		Plaintext: plaintext,
 		Steps: []Step{
 			{
-				Title:  "Шифротекст как число",
-				Detail: fmt.Sprintf("c = %s (0 ≤ c < n).", c.String()),
+				Title: "1. Шифротекст как число",
+				Detail: fmt.Sprintf(
+					"Шифротекст уже представлен целым числом c.\n"+
+						"c = %s\n"+
+						"Проверка диапазона: 0 ≤ c < n = %s — выполнена.",
+					c.String(), n.String(),
+				),
 			},
 			{
-				Title: "Расшифрование m = c^d mod n",
+				Title: "2. Расшифрование: m = c^d mod n",
 				Detail: fmt.Sprintf(
-					"Используем секретную экспоненту d = %s: m = c^d mod n = %s. "+
-						"По теореме Эйлера / следствию для RSA: (m^e)^d ≡ m (mod n).",
+					"Владелец секретного ключа возводит шифротекст в степень d:\n"+
+						"m ≡ c^d (mod n)\n"+
+						"По теореме Эйлера (и поскольку e·d ≡ 1 mod φ(n)) это восстанавливает исходное m:\n"+
+						"c^d ≡ (m^e)^d ≡ m^(e·d) ≡ m^(k·φ(n)+1) ≡ m (mod n)\n"+
+						"Используем d = %s.\n"+
+						"Получено m = %s.",
 					d.String(), m.String(),
 				),
 			},
 			{
-				Title: "Число → текст",
+				Title: "3. Преобразование числа обратно в текст",
 				Detail: fmt.Sprintf(
-					"Байты m интерпретируем как строку: %q.",
+					"Байты числа m (big-endian) интерпретируются как строка UTF-8:\n"+
+						"plaintext = %q",
 					plaintext,
 				),
 			},

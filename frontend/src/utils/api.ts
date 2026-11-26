@@ -1,36 +1,35 @@
 const API_BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:8080'
 
-async function parseError(res: Response): Promise<string> {
+async function handle<T>(res: Response): Promise<T> {
   const text = await res.text()
-  try {
-    const j = JSON.parse(text) as { error?: string }
-    if (j.error) return j.error
-  } catch {
-    /* not json */
+  let data: unknown = null
+  if (text) {
+    try {
+      data = JSON.parse(text)
+    } catch {
+      data = { error: text }
+    }
   }
-  return text || `HTTP ${res.status}`
+  if (!res.ok) {
+    const msg =
+      data && typeof data === 'object' && data !== null && 'error' in data
+        ? String((data as { error: unknown }).error)
+        : `HTTP ${res.status}`
+    throw new Error(msg)
+  }
+  return data as T
 }
 
 export async function apiPost<T>(path: string, body: unknown): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
+    body: JSON.stringify(body ?? {}),
   })
-
-  if (!res.ok) {
-    throw new Error(await parseError(res))
-  }
-
-  return res.json() as Promise<T>
+  return handle<T>(res)
 }
 
 export async function apiGet<T>(path: string): Promise<T> {
   const res = await fetch(`${API_BASE}${path}`)
-
-  if (!res.ok) {
-    throw new Error(await parseError(res))
-  }
-
-  return res.json() as Promise<T>
+  return handle<T>(res)
 }

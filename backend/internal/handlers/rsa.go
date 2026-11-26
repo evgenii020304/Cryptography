@@ -19,6 +19,7 @@ func writeError(w http.ResponseWriter, status int, msg string) {
 
 type generateRequest struct {
 	Bits int `json:"bits"`
+	E    int `json:"e"` // опционально: 3 для атаки Хостада
 }
 
 type encryptRequest struct {
@@ -38,6 +39,9 @@ type attackRequest struct {
 	E          string `json:"e"`
 	Ciphertext string `json:"ciphertext"`
 	Method     string `json:"method"`
+	// Для атаки Хостада (hastad):
+	Moduli      []string `json:"moduli"`
+	Ciphertexts []string `json:"ciphertexts"`
 }
 
 func RSAGenerate(w http.ResponseWriter, r *http.Request) {
@@ -49,7 +53,15 @@ func RSAGenerate(w http.ResponseWriter, r *http.Request) {
 		req.Bits = 64
 	}
 
-	result, err := rsa.Generate(req.Bits)
+	var (
+		result *rsa.KeyPair
+		err    error
+	)
+	if req.E > 0 {
+		result, err = rsa.GenerateWithE(req.Bits, req.E)
+	} else {
+		result, err = rsa.Generate(req.Bits)
+	}
 	if err != nil {
 		writeError(w, http.StatusBadRequest, err.Error())
 		return
@@ -112,12 +124,15 @@ func RSAAttack(w http.ResponseWriter, r *http.Request) {
 		result, err = rsa.AttackFactor(req.N, req.E, req.Ciphertext)
 	case "fermat":
 		result, err = rsa.AttackFermat(req.N, req.E, req.Ciphertext)
-	case "small_e":
-		result, err = rsa.AttackSmallE(req.N, req.E, req.Ciphertext)
-	case "wiener":
-		result, err = rsa.AttackWiener(req.N, req.E, req.Ciphertext)
+	case "hastad":
+		if len(req.Moduli) == 0 || len(req.Ciphertexts) == 0 {
+			writeError(w, http.StatusBadRequest,
+				"для метода hastad нужны поля moduli[] и ciphertexts[] (и e)")
+			return
+		}
+		result, err = rsa.AttackHastad(req.E, req.Moduli, req.Ciphertexts)
 	default:
-		writeError(w, http.StatusBadRequest, "method: factor | fermat | small_e | wiener")
+		writeError(w, http.StatusBadRequest, "method: factor | fermat | hastad")
 		return
 	}
 

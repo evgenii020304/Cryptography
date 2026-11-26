@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"math/big"
 	"strings"
+
+	"cryptography/internal/number"
 )
 
 // FermatTest проверяет a^{n−1} ≡ 1 (mod n) (малая теорема Ферма).
@@ -53,7 +55,7 @@ func FermatTest(nStr string, aStr string) (*PrimalityN1Result, error) {
 		}, nil
 	}
 
-	g := new(big.Int).GCD(nil, nil, a, n)
+	g, _, _ := number.ExtendedGCD(a, n)
 	if g.Cmp(big.NewInt(1)) != 0 {
 		return &PrimalityN1Result{
 			N: n.String(), IsPrime: false, Method: "fermat",
@@ -97,14 +99,25 @@ func FermatTest(nStr string, aStr string) (*PrimalityN1Result, error) {
 	}, nil
 }
 
-// PocklingtonTest — достаточный признак простоты при известных простых делителях n−1.
+// PocklingtonTest — достаточный признак простоты при известных
+// простых делителях n−1.
 //
-// Упрощённая схема: пусть F — произведение переданных простых q | (n−1).
-// Если a^{n−1} ≡ 1 (mod n) и для каждого q: gcd(a^{(n−1)/q} − 1, n) = 1,
-// а также F > √n, то n простое.
-func PocklingtonTest(nStr string, factorsStr string) (*PrimalityN1Result, error) {
+// factorsStr — простые множители n−1 через запятую.
+// Например для n−1 = 2^3 · 3:
+//
+//	"2,2,2,3"
+func PocklingtonTest(
+	nStr string,
+	factorsStr string,
+) (*PrimalityN1Result, error) {
 	if nStr == "" {
 		return nil, errors.New("нужно передать n")
+	}
+
+	if factorsStr == "" {
+		return nil, errors.New(
+			"нужно передать простые множители n−1",
+		)
 	}
 
 	n, ok := new(big.Int).SetString(nStr, 10)
@@ -112,125 +125,198 @@ func PocklingtonTest(nStr string, factorsStr string) (*PrimalityN1Result, error)
 		return nil, errors.New("некорректное n")
 	}
 
+	nMinusOne := new(big.Int).Sub(
+		n,
+		big.NewInt(1),
+	)
+
 	steps := []Step{
 		{
-			Title: "Признак Поклингтона",
-			Detail: "Достаточный критерий простоты n, если известно «достаточно большое» разложение n−1 " +
-				"на простые множители и найдена подходящая база a.",
+			Title:  "Метод",
+			Detail: "Признак Поклингтона для проверки простоты n.",
 		},
-		{Title: "Вход", Detail: fmt.Sprintf("n = %s, множители F: %s", n.String(), factorsStr)},
+		{
+			Title: "Входные данные",
+			Detail: fmt.Sprintf(
+				"n = %s, простые множители n−1: %s.",
+				n.String(),
+				factorsStr,
+			),
+		},
 	}
 
-	var qs []*big.Int
+	var factors []*big.Int
+	seen := make(map[string]bool)
+
 	for _, part := range strings.Split(factorsStr, ",") {
 		part = strings.TrimSpace(part)
+
 		if part == "" {
 			continue
 		}
+
 		q, ok := new(big.Int).SetString(part, 10)
-		if !ok || q.Cmp(big.NewInt(1)) <= 0 {
-			return nil, fmt.Errorf("некорректный множитель %q", part)
+		if !ok || q.Cmp(big.NewInt(2)) < 0 {
+			return nil, fmt.Errorf(
+				"некорректный простой множитель %q",
+				part,
+			)
 		}
-		qs = append(qs, q)
-	}
-	if len(qs) == 0 {
-		return nil, errors.New("укажите простые делители n−1 через запятую")
+
+		// Проверяем, что q действительно простое.
+		if !q.ProbablyPrime(32) {
+			return nil, fmt.Errorf(
+				"число q = %s не является простым",
+				q.String(),
+			)
+		}
+
+		// Проверяем, что q делит n−1.
+		if new(big.Int).Mod(nMinusOne, q).Sign() != 0 {
+			return nil, fmt.Errorf(
+				"q = %s не делит n−1",
+				q.String(),
+			)
+		}
+
+		// Запрещаем повторять один и тот же q.
+		// Если нужна кратность, её нужно указывать
+		// отдельным параметром в расширенной версии.
+		if seen[q.String()] {
+			return nil, fmt.Errorf(
+				"простой множитель q = %s указан повторно",
+				q.String(),
+			)
+		}
+
+		seen[q.String()] = true
+		factors = append(factors, q)
 	}
 
-	nMinus1 := new(big.Int).Sub(n, big.NewInt(1))
+	if len(factors) == 0 {
+		return nil, errors.New(
+			"не найдено ни одного простого множителя n−1",
+		)
+	}
+
+	// Вычисляем F = произведение известных простых множителей.
 	F := big.NewInt(1)
-	for _, q := range qs {
-		if new(big.Int).Mod(nMinus1, q).Sign() != 0 {
-			return &PrimalityN1Result{
-				N: n.String(), IsPrime: false, Method: "pocklington",
-				Details: fmt.Sprintf("q = %s не делит n−1", q.String()),
-				Steps: append(steps, Step{
-					Title:  "Проверка q | (n−1)",
-					Detail: fmt.Sprintf("%s не делит n−1 = %s — список множителей неверен.", q.String(), nMinus1.String()),
-				}),
-			}, nil
-		}
+
+	for _, q := range factors {
 		F.Mul(F, q)
 	}
+
 	steps = append(steps, Step{
-		Title: "Произведение F",
+		Title: "Вычисление F",
 		Detail: fmt.Sprintf(
-			"F = ∏ q_i = %s (упрощённо без учёта кратностей). n−1 = %s.",
-			F.String(), nMinus1.String(),
+			"F = произведение известных простых множителей = %s.",
+			F.String(),
 		),
 	})
 
-	a := big.NewInt(2)
-	if new(big.Int).GCD(nil, nil, a, n).Cmp(big.NewInt(1)) != 0 {
-		a = big.NewInt(3)
-	}
-
-	an1 := new(big.Int).Exp(a, nMinus1, n)
-	if an1.Cmp(big.NewInt(1)) != 0 {
-		return &PrimalityN1Result{
-			N: n.String(), IsPrime: false, Method: "pocklington",
-			Details: "a^{n−1} ≢ 1 (mod n)",
-			Steps: append(steps, Step{
-				Title:  "Условие a^{n−1} ≡ 1",
-				Detail: fmt.Sprintf("Для a = %s получили %s ≠ 1 → условие не выполнено.", a.String(), an1.String()),
-			}),
-		}, nil
-	}
-	steps = append(steps, Step{
-		Title:  "Условие a^{n−1} ≡ 1",
-		Detail: fmt.Sprintf("База a = %s: a^{n−1} ≡ 1 (mod n) — выполнено.", a.String()),
-	})
-
-	for _, q := range qs {
-		exp := new(big.Int).Div(nMinus1, q)
-		t := new(big.Int).Exp(a, exp, n)
-		t.Sub(t, big.NewInt(1))
-		g := new(big.Int).GCD(nil, nil, t, n)
-		steps = append(steps, Step{
-			Title: fmt.Sprintf("Условие для простого q = %s", q.String()),
-			Detail: fmt.Sprintf(
-				"Считаем gcd(a^{(n−1)/q} − 1, n) = %s. Нужно, чтобы НОД был равен 1 "+
-					"(иначе порядок a в группе не «задевает» множитель q должным образом).",
-				g.String(),
-			),
-		})
-		if g.Cmp(big.NewInt(1)) != 0 {
-			return &PrimalityN1Result{
-				N: n.String(), IsPrime: false, Method: "pocklington",
-				Details: fmt.Sprintf("условие для q=%s не выполнено", q.String()),
-				Steps: append(steps, Step{
-					Title:  "Итог",
-					Detail: "Признак Поклингтона не подтвердил простоту при данной базе/множителях.",
-				}),
-			}, nil
-		}
-	}
-
+	// Проверяем условие F > sqrt(n).
 	sqrtN := new(big.Int).Sqrt(n)
+
 	if F.Cmp(sqrtN) <= 0 {
 		return &PrimalityN1Result{
-			N: n.String(), IsPrime: false, Method: "pocklington",
-			Details: fmt.Sprintf("F = %s ≤ √n = %s", F.String(), sqrtN.String()),
+			N:       n.String(),
+			IsPrime: false,
+			Method:  "pocklington",
+			Details: fmt.Sprintf(
+				"Простота не подтверждена: F = %s не больше sqrt(n) = %s.",
+				F.String(),
+				sqrtN.String(),
+			),
 			Steps: append(steps, Step{
-				Title: "Сравнение F и √n",
+				Title: "Проверка F > sqrt(n)",
 				Detail: fmt.Sprintf(
-					"Условия по a выполнены, но F = %s не больше √n = %s. "+
-						"Для достаточного признака нужно более полное разложение n−1.",
-					F.String(), sqrtN.String(),
+					"F = %s <= sqrt(n) = %s. "+
+						"Нужно указать больше известных простых множителей n−1.",
+					F.String(),
+					sqrtN.String(),
 				),
 			}),
 		}, nil
 	}
 
+	// Ищем базу a, для которой одновременно:
+	//   gcd(a, n) = 1,  a^{n−1} ≡ 1 (mod n),
+	//   и для каждого простого q | F:  gcd(a^{(n−1)/q} − 1, n) = 1.
+	var a *big.Int
+	for candidate := int64(2); candidate <= 200; candidate++ {
+		cur := big.NewInt(candidate)
+		g, _, _ := number.ExtendedGCD(cur, n)
+		if g.Cmp(big.NewInt(1)) != 0 {
+			continue
+		}
+		if new(big.Int).Exp(cur, nMinusOne, n).Cmp(big.NewInt(1)) != 0 {
+			continue
+		}
+		ok := true
+		for _, q := range factors {
+			exp := new(big.Int).Div(new(big.Int).Set(nMinusOne), q)
+			val := new(big.Int).Exp(cur, exp, n)
+			val.Sub(val, big.NewInt(1))
+			hg, _, _ := number.ExtendedGCD(val, n)
+			if hg.Cmp(big.NewInt(1)) != 0 {
+				ok = false
+				break
+			}
+		}
+		if ok {
+			a = cur
+			break
+		}
+	}
+
+	if a == nil {
+		return &PrimalityN1Result{
+			N:       n.String(),
+			IsPrime: false,
+			Method:  "pocklington",
+			Details: "не найдена база a, удовлетворяющая всем условиям Поклингтона (простота не доказана этим набором множителей)",
+			Steps: append(steps, Step{
+				Title:  "Поиск базы a",
+				Detail: "Перебор a = 2…200 не дал свидетеля, для которого a^{n−1}≡1 и gcd(a^{(n−1)/q}−1, n)=1 по всем q. Условия признака не выполнены.",
+			}),
+		}, nil
+	}
+
+	steps = append(steps, Step{
+		Title: "Выбор базы a",
+		Detail: fmt.Sprintf(
+			"Найдена база a = %s: gcd(a,n)=1, a^{n−1} ≡ 1 (mod n), и для каждого q выполняется gcd(a^{(n−1)/q}−1, n)=1.",
+			a.String(),
+		),
+	})
+
+	// Для отчёта повторяем проверки по каждому q.
+	for _, q := range factors {
+		exponent := new(big.Int).Div(new(big.Int).Set(nMinusOne), q)
+		value := new(big.Int).Exp(a, exponent, n)
+		value.Sub(value, big.NewInt(1))
+		g, _, _ := number.ExtendedGCD(value, n)
+		steps = append(steps, Step{
+			Title:  fmt.Sprintf("Проверка для q = %s", q.String()),
+			Detail: fmt.Sprintf("gcd(a^((n−1)/q) − 1, n) = %s.", g.String()),
+		})
+	}
+
+	steps = append(steps, Step{
+		Title: "Итог",
+		Detail: fmt.Sprintf(
+			"F = %s > sqrt(n) = %s; все условия Поклингтона выполнены. "+
+				"Число n простое.",
+			F.String(),
+			sqrtN.String(),
+		),
+	})
+
 	return &PrimalityN1Result{
-		N: n.String(), IsPrime: true, Method: "pocklington",
-		Details: "условия Поклингтона выполнены → n простое",
-		Steps: append(steps, Step{
-			Title: "Итог",
-			Detail: fmt.Sprintf(
-				"F = %s > √n = %s, все проверки для a и каждого q успешны → n простое.",
-				F.String(), sqrtN.String(),
-			),
-		}),
+		N:       n.String(),
+		IsPrime: true,
+		Method:  "pocklington",
+		Details: "все условия признака Поклингтона выполнены — n простое",
+		Steps:   steps,
 	}, nil
 }

@@ -503,30 +503,6 @@
   }
 }
 
-/* ——— Cursor glow ——— */
-.cursor-glow {
-  position: fixed;
-  top: 0;
-  left: 0;
-  width: 14px;
-  height: 14px;
-  margin: -7px 0 0 -7px;
-  border-radius: 50%;
-  pointer-events: none;
-  z-index: 9999;
-  opacity: 0;
-  transition: opacity 0.2s ease;
-  background: radial-gradient(
-    circle at center,
-    rgba(245, 194, 231, 0.55) 0%,
-    rgba(203, 166, 247, 0.25) 45%,
-    transparent 70%
-  );
-  mix-blend-mode: screen;
-  will-change: transform;
-}
-
-
 /* ——— Island blocks ——— */
 .island {
   margin-top: 16px;

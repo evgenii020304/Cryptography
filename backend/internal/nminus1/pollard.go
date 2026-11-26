@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"math/big"
+
+	"cryptography/internal/number"
 )
 
 // PollardPMinus1 факторизует n методом Полларда p−1.
@@ -54,7 +56,7 @@ func PollardPMinus1(nStr string, B int) (*PollardResult, error) {
 	}
 
 	am1 := new(big.Int).Sub(a, big.NewInt(1))
-	d := new(big.Int).GCD(nil, nil, am1, n)
+	d, _, _ := number.ExtendedGCD(am1, n)
 
 	steps = append(steps,
 		Step{

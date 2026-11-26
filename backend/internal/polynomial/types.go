@@ -31,6 +31,7 @@ type DecryptResult struct {
 // AttackResult — результат атаки на многочленную схему
 type AttackResult struct {
 	Method  string `json:"method"`
+	Found   bool   `json:"found"` // true — данные восстановлены
 	Secret  string `json:"secret,omitempty"`
 	Details string `json:"details,omitempty"`
 	Steps   []Step `json:"steps"`

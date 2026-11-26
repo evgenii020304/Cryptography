@@ -66,7 +66,7 @@ export default function EcPage() {
   const [tab, setTab] = useState<Tab>('keys')
   const [attackTab, setAttackTab] = useState<'bsgs' | 'rho' | 'invalid_curve' | 'more'>('bsgs')
   const [keys, setKeys] = useState<KeyPair | null>(null)
-  const [message, setMessage] = useState('A')
+  const [message, setMessage] = useState('enc')
   const [cipher, setCipher] = useState<EncryptResult | null>(null)
   const [dec, setDec] = useState<DecryptResult | null>(null)
   const [attackRes, setAttackRes] = useState<AttackResult | null>(null)
@@ -90,8 +90,8 @@ export default function EcPage() {
       <div className="card">
         <h2>Эллиптические кривые</h2>
         <p>
-          EC-ElGamal на группе точек кривой y² = x³ + ax + b. Секрет d, открытый ключ Q = d·G.
-          Учебная кривая малого порядка позволяет продемонстрировать BSGS и связанные атаки.
+          EC-ElGamal: секрет d, открытый ключ Q = d·G на кривой y² = x³ + ax + b.
+          Enc даёт пару точек (C₁, C₂). Учебная кривая малого порядка — для BSGS, Rho и invalid-curve.
         </p>
       </div>
 
@@ -158,11 +158,11 @@ export default function EcPage() {
 
       {tab === 'crypto' && (
         <div className="card">
-          <h3>Шифрование</h3>
+          <h3>Шифрование и расшифрование</h3>
           {loading && <Loader text="Запрос…" />}
           {!keys && <p style={{ color: 'var(--text-muted)' }}>Сначала ключи.</p>}
           <div className="form-group">
-            <label>Сообщение</label>
+            <label>Текст для шифрования</label>
             <input value={message} disabled={!keys || loading} onChange={(e) => setMessage(e.target.value)} />
           </div>
           <div className="btn-group">
@@ -172,6 +172,7 @@ export default function EcPage() {
               onClick={() =>
                 run(async () => {
                   if (!keys) return
+                  setAttackRes(null)
                   setCipher(
                     await apiPost<EncryptResult>('/api/ec/encrypt', {
                       message,

@@ -1,14 +1,6 @@
-export interface ApiResponse<T> {
-  data?: T
-  error?: string
-}
+export type Step = { title: string; detail: string }
 
-export interface Step {
-  title: string
-  detail: string
-}
-
-export interface RsaKeyPair {
+export type RsaKeyPair = {
   n: string
   e: string
   d: string
@@ -18,43 +10,22 @@ export interface RsaKeyPair {
   steps?: Step[]
 }
 
-export interface RsaEncryptRequest {
-  message: string
-  n: string
-  e: string
-}
-
-export interface RsaEncryptResponse {
+export type RsaEncryptResponse = {
   ciphertext: string
   steps?: Step[]
 }
 
-export interface RsaDecryptRequest {
-  ciphertext: string
-  n: string
-  d: string
-}
-
-export interface RsaDecryptResponse {
+export type RsaDecryptResponse = {
   plaintext: string
   steps?: Step[]
 }
 
-export interface RsaAttackRequest {
-  n: string
-  e: string
-  ciphertext?: string
-  method?: string
-}
-
-export interface RsaAttackResponse {
+export type RsaAttackResponse = {
   method: string
+  plaintext?: string
   p?: string
   q?: string
   d?: string
-  factors?: { p: string; q: string }
-  privateKey?: string
-  plaintext?: string
   details?: string
   steps?: Step[]
 }

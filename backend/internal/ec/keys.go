@@ -1,31 +1,57 @@
 package ec
 
 import (
-	"crypto/rand"
 	"fmt"
 	"math/big"
 )
 
+// Учебная кривая: y² = x³ + 2x + 2 (mod 17), G = (5, 1).
+// #E(F_17) = 19 — простое, поэтому любая точка ≠ O порождает всю группу.
+const (
+	toyP  = 17
+	toyA  = 2
+	toyB  = 2
+	toyGx = 5
+	toyGy = 1
+	toyN  = 19
+)
+
+func toyCurve() (p, a, b, n *big.Int, G *biPoint) {
+	p = big.NewInt(toyP)
+	a = big.NewInt(toyA)
+	b = big.NewInt(toyB)
+	n = big.NewInt(toyN)
+	G = &biPoint{x: big.NewInt(toyGx), y: big.NewInt(toyGy)}
+	return
+}
+
 // Generate создаёт ключи EC-ElGamal на учебной кривой
 //
-//	y² = x³ + 2x + 2  (mod 17),   G = (5, 1).
-//
-// Малый модуль — только для демонстрации арифметики точек и схемы.
-// На практике берут кривые NIST / Curve25519 с сотнями бит.
+//	y² = x³ + 2x + 2  (mod 17),   G = (5, 1),   n = 19.
 func Generate() (*KeyPair, error) {
-	p := big.NewInt(17)
-	a := big.NewInt(2)
-	b := big.NewInt(2)
-	G := &biPoint{x: big.NewInt(5), y: big.NewInt(1)}
+	p, a, b, n, G := toyCurve()
 
-	// секрет d ∈ [1, 15]
-	d, err := rand.Int(rand.Reader, big.NewInt(15))
+	if disc := discriminant(p, a, b); disc.Sign() == 0 {
+		return nil, fmt.Errorf("кривая сингулярна (Δ = 0)")
+	}
+	if !onCurve(p, a, b, G) {
+		return nil, fmt.Errorf("G не лежит на кривой")
+	}
+
+	ord, err := orderOf(p, a, G, toyN+1)
 	if err != nil {
 		return nil, err
 	}
-	d.Add(d, big.NewInt(1))
+	if ord != toyN {
+		return nil, fmt.Errorf("ожидался порядок G = %d, получено %d", toyN, ord)
+	}
 
-	// открытый ключ Q = d · G (скалярное умножение)
+	// секрет d ∈ [1, n−1]
+	d, err := randScalar(n)
+	if err != nil {
+		return nil, err
+	}
+
 	Q, err := scalarMulBI(p, a, d, G)
 	if err != nil {
 		return nil, err
@@ -33,10 +59,13 @@ func Generate() (*KeyPair, error) {
 	if Q.inf {
 		return nil, fmt.Errorf("Q = O, повторите генерацию")
 	}
+	if !onCurve(p, a, b, Q) {
+		return nil, fmt.Errorf("Q не лежит на кривой")
+	}
 
 	curve := CurveParams{
 		P: p.String(), A: a.String(), B: b.String(),
-		Gx: G.x.String(), Gy: G.y.String(), N: "19",
+		Gx: G.x.String(), Gy: G.y.String(), N: n.String(),
 	}
 
 	return &KeyPair{
@@ -47,24 +76,34 @@ func Generate() (*KeyPair, error) {
 		Steps: []Step{
 			{
 				Title: "Выбор кривой",
-				Detail: "Работаем на короткой учебной кривой Вейерштрасса y² = x³ + a x + b (mod p) " +
-					"с параметрами a = 2, b = 2, p = 17. Уравнение задаёт группу точек (плюс точка в бесконечности O).",
+				Detail: fmt.Sprintf(
+					"Короткая учебная кривая Вейерштрасса y² = x³ + ax + b (mod p): "+
+						"a = %s, b = %s, p = %s. Дискриминант Δ ≠ 0, кривая несингулярна. "+
+						"Группа точек вместе с O имеет порядок n = %s (простое).",
+					a.String(), b.String(), p.String(), n.String(),
+				),
 			},
 			{
-				Title:  "Базовая точка G",
-				Detail: "Фиксируем генератор (точку большого порядка) G = (5, 1). Все открытые ключи — кратные G.",
+				Title: "Базовая точка G",
+				Detail: fmt.Sprintf(
+					"G = %s лежит на кривой, n·G = O, и n простое → ⟨G⟩ = E(F_p). "+
+						"Все ключи — кратные G.",
+					fmtPoint(G),
+				),
 			},
 			{
 				Title: "Секретный скаляр d",
 				Detail: fmt.Sprintf(
-					"Случайно выбираем d ∈ [1, 15]: d = %s. Стойкость реальных схем — задача дискретного логарифма на ЭК: по Q = d·G найти d.",
-					d.String(),
+					"Случайно выбираем d ∈ [1, n−1] = [1, %d]: d = %s. "+
+						"Стойкость — задача ECDLP: по Q = d·G найти d.",
+					toyN-1, d.String(),
 				),
 			},
 			{
 				Title: "Открытый ключ Q = d · G",
 				Detail: fmt.Sprintf(
-					"Скалярное умножение (double-and-add): Q = %s. Публикуются параметры кривой и точка Q.",
+					"Скалярное умножение (double-and-add): Q = %s. "+
+						"Публикуются (p, a, b, G, n) и точка Q.",
 					fmtPoint(Q),
 				),
 			},

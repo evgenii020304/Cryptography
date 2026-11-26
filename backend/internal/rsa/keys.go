@@ -5,77 +5,100 @@ import (
 	"errors"
 	"fmt"
 	"math/big"
+
+	"cryptography/internal/number"
 )
 
-// Generate создаёт пару ключей RSA.
-//
-// bits — желаемый размер модуля n в битах.
-// Для атак (factor/fermat) удобны 32–48 бит; для «обычного» шифра — 128+.
-//
-// Алгоритм:
-//  1. Два простых p, q длины bits/2.
-//  2. n = p·q, φ(n) = (p−1)(q−1).
-//  3. e взаимно просто с φ (часто 65537).
-//  4. d ≡ e⁻¹ (mod φ) — секретная экспонента.
+// Generate создаёт пару ключей RSA (открытая экспонента по умолчанию 65537).
 func Generate(bits int) (*KeyPair, error) {
+	return GenerateWithE(bits, 0)
+}
+
+// GenerateWithE — как Generate, но можно зафиксировать e (например 3 для атаки Хостада).
+// preferE == 0 означает «выбрать автоматически» (65537, иначе 3 / нечётные).
+func GenerateWithE(bits int, preferE int) (*KeyPair, error) {
 	if bits < 20 {
 		bits = 20
 	}
 
-	// --- шаг 1: простые p и q ---
-	p, err := rand.Prime(rand.Reader, bits/2)
-	if err != nil {
-		return nil, fmt.Errorf("генерация p: %w", err)
-	}
-	q, err := rand.Prime(rand.Reader, bits/2)
-	if err != nil {
-		return nil, fmt.Errorf("генерация q: %w", err)
-	}
-	// гарантируем p ≠ q
-	for p.Cmp(q) == 0 {
-		q, err = rand.Prime(rand.Reader, bits/2)
+	primeBits := bits / 2
+	one := big.NewInt(1)
+	three := big.NewInt(3)
+
+	var p, q, n, phi *big.Int
+	var err error
+
+	for attempt := 0; attempt < 80; attempt++ {
+		p, err = rand.Prime(rand.Reader, primeBits)
+		if err != nil {
+			return nil, fmt.Errorf("генерация p: %w", err)
+		}
+		q, err = rand.Prime(rand.Reader, primeBits)
 		if err != nil {
 			return nil, fmt.Errorf("генерация q: %w", err)
 		}
+		for p.Cmp(q) == 0 {
+			q, err = rand.Prime(rand.Reader, primeBits)
+			if err != nil {
+				return nil, fmt.Errorf("повторная генерация q: %w", err)
+			}
+		}
+
+		n = new(big.Int).Mul(p, q)
+		pMinusOne := new(big.Int).Sub(p, one)
+		qMinusOne := new(big.Int).Sub(q, one)
+		phi = new(big.Int).Mul(pMinusOne, qMinusOne)
+
+		if preferE == 3 {
+			// gcd(3, φ)=1 ⇔ 3 не делит φ ⇔ p,q ≢ 1 (mod 3)
+			if new(big.Int).Mod(phi, three).Sign() == 0 {
+				continue
+			}
+		}
+		break
 	}
 
-	// --- шаг 2: модуль и функция Эйлера ---
-	n := new(big.Int).Mul(p, q)
-	one := big.NewInt(1)
-	phi := new(big.Int).Mul(
-		new(big.Int).Sub(p, one),
-		new(big.Int).Sub(q, one),
-	)
+	pMinusOne := new(big.Int).Sub(p, one)
+	qMinusOne := new(big.Int).Sub(q, one)
 
-	// --- шаг 3: открытая экспонента e ---
-	// 65537 = 2^16+1 — стандартный выбор (быстрое возведение в степень).
-	e := big.NewInt(65537)
-	if e.Cmp(phi) >= 0 {
-		// на очень маленьких φ начинаем с 3
-		e = big.NewInt(3)
-	}
-	g := new(big.Int)
-	g.GCD(nil, nil, e, phi)
-	if g.Cmp(one) != 0 {
-		// подбираем нечётный e, взаимно простой с φ
-		e = big.NewInt(3)
-		for {
+	var e *big.Int
+	if preferE > 0 {
+		e = big.NewInt(int64(preferE))
+		if e.Cmp(phi) >= 0 {
+			return nil, fmt.Errorf("e = %d ≥ φ(n); увеличьте bits", preferE)
+		}
+		g, _, _ := number.ExtendedGCD(e, phi)
+		if g.Cmp(one) != 0 {
+			return nil, fmt.Errorf("e = %d не взаимно просто с φ(n); повторите генерацию", preferE)
+		}
+	} else {
+		// Стандарт: 65537, иначе 3 или следующие нечётные.
+		e = big.NewInt(65537)
+		if e.Cmp(phi) >= 0 {
+			e = big.NewInt(3)
+		}
+		g, _, _ := number.ExtendedGCD(e, phi)
+		if g.Cmp(one) != 0 {
+			e = big.NewInt(3)
+			for e.Cmp(phi) < 0 {
+				g, _, _ = number.ExtendedGCD(e, phi)
+				if g.Cmp(one) == 0 {
+					break
+				}
+				e.Add(e, big.NewInt(2))
+			}
 			if e.Cmp(phi) >= 0 {
-				return nil, errors.New("не удалось подобрать e < φ(n)")
+				return nil, errors.New("не удалось подобрать e, взаимно простое с φ(n)")
 			}
-			g.GCD(nil, nil, e, phi)
-			if g.Cmp(one) == 0 {
-				break
-			}
-			e.Add(e, big.NewInt(2))
 		}
 	}
 
-	// --- шаг 4: d = e⁻¹ mod φ ---
-	d := new(big.Int).ModInverse(e, phi)
-	if d == nil {
-		return nil, errors.New("не удалось вычислить d: нет обратного к e по модулю φ")
+	// e·x + φ(n)·y = 1 ⇒ d = x mod φ(n).
+	g, x, _ := number.ExtendedGCD(e, phi)
+	if g.Cmp(one) != 0 {
+		return nil, errors.New("обратный элемент не существует: e и φ(n) не взаимно просты")
 	}
+	d := new(big.Int).Mod(x, phi)
 
 	return &KeyPair{
 		N:   n.String(),
@@ -86,43 +109,56 @@ func Generate(bits int) (*KeyPair, error) {
 		Phi: phi.String(),
 		Steps: []Step{
 			{
-				Title: "Выбор простых p и q",
+				Title: "1. Выбор простых чисел p и q",
 				Detail: fmt.Sprintf(
-					"Случайно генерируем два различных простых числа длины ~%d бит: p = %s, q = %s. "+
-						"Секретность RSA опирается на сложность факторизации n = p·q.",
-					bits/2, p.String(), q.String(),
+					"Безопасность RSA опирается на сложность факторизации произведения двух больших простых. "+
+						"Генерируем два различных простых числа примерно по %d бит каждое:\n"+
+						"p = %s\n"+
+						"q = %s\n"+
+						"Они должны быть различны и достаточно близки по размеру, чтобы n получился нужной битовой длины.",
+					primeBits, p.String(), q.String(),
 				),
 			},
 			{
-				Title: "Модуль n = p · q",
+				Title: "2. Вычисление модуля n = p · q",
 				Detail: fmt.Sprintf(
-					"n = %s · %s = %s. Открытый ключ содержит n; разложить n на p и q при больших битах практически невозможно.",
+					"Модуль n — это открытый параметр системы. Все операции шифрования и расшифрования выполняются по модулю n:\n"+
+						"n = p · q = %s · %s = %s\n"+
+						"Зная только n, вычислительно сложно восстановить p и q (при достаточной битовой длине).",
 					p.String(), q.String(), n.String(),
 				),
 			},
 			{
-				Title: "Функция Эйлера φ(n)",
+				Title: "3. Функция Эйлера φ(n)",
 				Detail: fmt.Sprintf(
-					"φ(n) = (p−1)(q−1) = %s · %s = %s. "+
-						"φ(n) — число целых в 1..n−1, взаимно простых с n. Нужна, чтобы найти d.",
-					new(big.Int).Sub(p, one).String(),
-					new(big.Int).Sub(q, one).String(),
-					phi.String(),
+					"Функция Эйлера φ(n) показывает количество чисел, меньших n и взаимно простых с n. "+
+						"Для n = p·q она вычисляется просто:\n"+
+						"φ(n) = (p − 1)·(q − 1) = %s · %s = %s\n"+
+						"Знание φ(n) эквивалентно знанию факторизации n и позволяет найти секретную экспоненту d.",
+					pMinusOne.String(), qMinusOne.String(), phi.String(),
 				),
 			},
 			{
-				Title: "Открытая экспонента e",
+				Title: "4. Выбор открытой экспоненты e",
 				Detail: fmt.Sprintf(
-					"Выбираем e так, чтобы 1 < e < φ(n) и gcd(e, φ(n)) = 1. "+
-						"Взято e = %s (проверка: gcd(e, φ) = 1). Пара (n, e) — открытый ключ.",
-					e.String(),
+					"Открытая экспонента e должна быть взаимно простой с φ(n) (то есть gcd(e, φ(n)) = 1). "+
+						"Это гарантирует существование обратного элемента d.\n"+
+						"Обычно берут небольшое число Ферма: e = 65537 (быстрое возведение в степень).\n"+
+						"В данном случае выбрано e = %s.\n"+
+						"Проверка расширенным алгоритмом Евклида: gcd(%s, φ(n)) = 1 — условие выполнено.",
+					e.String(), e.String(),
 				),
 			},
 			{
-				Title: "Секретная экспонента d",
+				Title: "5. Вычисление секретной экспоненты d",
 				Detail: fmt.Sprintf(
-					"d ≡ e⁻¹ (mod φ(n)), то есть e·d ≡ 1 (mod φ). "+
-						"Вычислено расширенным алгоритмом Евклида: d = %s. Секретный ключ — d (часто хранят и p, q).",
+					"Секретная экспонента d — это мультипликативный обратный к e по модулю φ(n):\n"+
+						"d ≡ e⁻¹ (mod φ(n))\n"+
+						"То есть должно выполняться e · d ≡ 1 (mod φ(n)).\n"+
+						"Находим d с помощью расширенного алгоритма Евклида: он возвращает x и y, "+
+						"для которых e·x + φ(n)·y = 1. Затем берём d = x mod φ(n).\n"+
+						"Получено d = %s.\n"+
+						"Пара (n, e) — открытый ключ, (n, d) — секретный ключ.",
 					d.String(),
 				),
 			},

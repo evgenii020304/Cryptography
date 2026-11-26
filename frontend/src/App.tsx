@@ -8,7 +8,6 @@ import EcPage from './pages/EcPage'
 import PolynomialPage from './pages/PolynomialPage'
 import MersennePage from './pages/MersennePage'
 import NMinusOnePage from './pages/NMinusOnePage'
-import CursorGlow from './components/CursorGlow'
 
 const topics = [
   { path: '/rsa', label: 'RSA', num: 1 },
@@ -22,7 +21,6 @@ const topics = [
 function App() {
   return (
     <div className="app">
-      <CursorGlow />
       <header className="header">
         <div className="header-inner">
           <NavLink to="/" className="logo">
@@ -59,9 +57,7 @@ function App() {
           <div>
             Выполнил: <strong>Наумов Е.М.</strong>
           </div>
-          <div>
-            НГТУ им. Р.Е. Алексеева · кафедра ИСУ
-          </div>
+          <div>НГТУ им. Р.Е. Алексеева · кафедра ИСУ</div>
         </div>
       </footer>
     </div>

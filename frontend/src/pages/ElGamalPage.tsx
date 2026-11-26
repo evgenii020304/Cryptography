@@ -60,9 +60,9 @@ function Loader({ text }: { text: string }) {
 export default function ElGamalPage() {
   const [tab, setTab] = useState<Tab>('keys')
   const [attackTab, setAttackTab] = useState<'bsgs' | 'rho' | 'nonce' | 'more'>('bsgs')
-  const [bits, setBits] = useState(32)
+  const [bits, setBits] = useState(24)
   const [keys, setKeys] = useState<KeyPair | null>(null)
-  const [message, setMessage] = useState('Hi')
+  const [message, setMessage] = useState('enc')
   const [a, setA] = useState('')
   const [b, setB] = useState('')
   const [encSteps, setEncSteps] = useState<Step[]>()
@@ -89,8 +89,8 @@ export default function ElGamalPage() {
       <div className="card">
         <h2>Эль-Гамаль</h2>
         <p>
-          Схема на задаче дискретного логарифма в Z_p*: открытый ключ (p, g, y = g^x), секрет x.
-          Шифротекст (a, b) = (g^k, m·y^k). Ниже — генерация, шифрование и учебные атаки на DLP / nonce.
+          Схема на дискретном логарифме в ℤₚ*. Открытый ключ (p, g, y = gˣ), секрет x.
+          Enc: (a, b) = (gᵏ, m·yᵏ) — новый k на каждое сообщение. Атаки: BSGS, Pollard Rho, повтор k.
         </p>
       </div>
 
@@ -135,7 +135,7 @@ export default function ElGamalPage() {
               </button>
             </div>
           </div>
-          <p style={{ fontSize: 13, color: 'var(--text-muted)' }}>Для BSGS/Rho берите 20–32 бит.</p>
+          <p style={{ fontSize: 13, color: 'var(--text-muted)' }}>По умолчанию 24 бит — комфортно для BSGS/Rho; максимум 48.</p>
           <ErrorIsland message={error} />
           {keys && (
             <>
@@ -170,11 +170,11 @@ export default function ElGamalPage() {
 
       {tab === 'crypto' && (
         <div className="card">
-          <h3>Шифрование</h3>
+          <h3>Шифрование и расшифрование</h3>
           {loading && <Loader text="Запрос…" />}
           {!keys && <p style={{ color: 'var(--text-muted)' }}>Сначала ключи.</p>}
           <div className="form-group">
-            <label>Сообщение</label>
+            <label>Текст для шифрования</label>
             <input value={message} disabled={loading || !keys} onChange={(e) => setMessage(e.target.value)} />
           </div>
           <div className="btn-group">
@@ -193,6 +193,7 @@ export default function ElGamalPage() {
                   setA(data.a)
                   setB(data.b)
                   setEncSteps(data.steps)
+                  setAttackRes(null)
                   setPlain('')
                 })
               }

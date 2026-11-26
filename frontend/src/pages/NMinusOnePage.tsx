@@ -50,10 +50,13 @@ function Loader({ text }: { text: string }) {
 
 export default function NMinusOnePage() {
   const [tab, setTab] = useState<Tab>('pollard')
+  // Пример Полларда: n = 15770708441 = 135979 · 116053 (p−1 гладкая)
   const [n, setN] = useState('15770708441')
   const [b, setB] = useState(100)
   const [a, setA] = useState('2')
+  // Поклингтон: n = 31, n−1 = 30 = 2·3·5, F = 30 > √31
   const [factors, setFactors] = useState('2,3,5')
+  const [pockN, setPockN] = useState('31')
   const [pollardRes, setPollardRes] = useState<PollardResult | null>(null)
   const [fermatRes, setFermatRes] = useState<PrimalityResult | null>(null)
   const [pockRes, setPockRes] = useState<PrimalityResult | null>(null)
@@ -77,11 +80,9 @@ export default function NMinusOnePage() {
       <div className="card">
         <h2>(n−1)-методы</h2>
         <p>
-          Семейство алгоритмов, связанных с структурой числа n−1. Метод Полларда p−1
-          ищет делитель n, когда у простого множителя p разность p−1 B-гладкая.
-          Тест Ферма проверяет a^(n−1) ≡ 1 (mod n): отрицательный ответ доказывает
-          составность, положительный — лишь вероятностную простоту. Признак Поклингтона
-          даёт достаточное условие простоты при известном достаточно полном разложении n−1.
+          Методы, связанные со структурой n−1. Поллард p−1 ищет делитель, если p−1 B-гладкая.
+          Тест Ферма: aⁿ⁻¹ ≡ 1 (mod n) — отрицательный ответ доказывает составность.
+          Критерий Поклингтона — достаточное условие простоты при разложении n−1.
         </p>
       </div>
 
@@ -211,12 +212,15 @@ export default function NMinusOnePage() {
         <div className="card">
           <h3>Признак Поклингтона</h3>
           {loading && <Loader text="Проверка…" />}
+          <p style={{ fontSize: 13, color: 'var(--text-muted)' }}>
+            Пример: n = 31, n−1 = 30 = 2·3·5. Множители должны делить n−1, F = произведение &gt; √n.
+          </p>
           <div className="form-group">
             <label>n</label>
-            <input className="mono" value={n} disabled={loading} onChange={(e) => setN(e.target.value)} />
+            <input className="mono" value={pockN} disabled={loading} onChange={(e) => setPockN(e.target.value)} />
           </div>
           <div className="form-group">
-            <label>Простые делители n−1</label>
+            <label>Простые делители n−1 (через запятую, без повторов)</label>
             <input className="mono" value={factors} disabled={loading} onChange={(e) => setFactors(e.target.value)} />
           </div>
           <button
@@ -224,7 +228,7 @@ export default function NMinusOnePage() {
             disabled={loading}
             onClick={() =>
               run(async () => {
-                setPockRes(await apiPost<PrimalityResult>('/api/nminus1/pocklington', { n, factors }))
+                setPockRes(await apiPost<PrimalityResult>('/api/nminus1/pocklington', { n: pockN, factors }))
               })
             }
           >

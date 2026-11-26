@@ -4,64 +4,121 @@ import (
 	"errors"
 	"fmt"
 	"math/big"
+
+	"cryptography/internal/number"
 )
 
+const (
+	maxComputeP = 4096
+	maxLucasP   = 1024
+	// Для небольших p показываем все s_i; иначе только формулу и итог.
+	maxRecordedLLIters = 16
+)
+
+func mersenneNumber(p int) *big.Int {
+	m := new(big.Int).Lsh(big.NewInt(1), uint(p))
+	return m.Sub(m, big.NewInt(1))
+}
+
+func isPrimeExponent(p int) bool {
+	return number.IsProbablyPrime(big.NewInt(int64(p)), 32)
+}
+
+func smallestFactor(p int) int {
+	if p%2 == 0 {
+		return 2
+	}
+	for d := 3; d <= p/d; d += 2 {
+		if p%d == 0 {
+			return d
+		}
+	}
+	return p
+}
+
 // Compute возвращает число Мерсена M_p = 2^p − 1.
-// Если p составное, M_p тоже составное; простые Мерсена бывают только при простом p.
 func Compute(p int) (*NumberResult, error) {
 	if p < 2 {
 		return nil, errors.New("p должно быть ≥ 2")
 	}
+	if p > maxComputeP {
+		return nil, fmt.Errorf("p слишком велико (максимум %d)", maxComputeP)
+	}
 
-	// 2^p как сдвиг единицы на p бит влево, затем −1
-	m := new(big.Int).Lsh(big.NewInt(1), uint(p))
-	m.Sub(m, big.NewInt(1))
+	m := mersenneNumber(p)
+	steps := []Step{
+		{
+			Title: "Определение",
+			Detail: fmt.Sprintf(
+				"Число Мерсена с показателем p: M_p = 2^p − 1. Здесь p = %d.",
+				p,
+			),
+		},
+		{
+			Title: "Вычисление 2^p",
+			Detail: fmt.Sprintf(
+				"Сдвигаем бит 1 на %d позиций влево → 2^p, затем вычитаем 1. "+
+					"В двоичной записи M_p — это ровно %d единиц.",
+				p, p,
+			),
+		},
+	}
+
+	if isPrimeExponent(p) {
+		steps = append(steps, Step{
+			Title: "Показатель",
+			Detail: fmt.Sprintf(
+				"p = %d простое, поэтому M_p может быть как простым, так и составным. "+
+					"Необходимое условие выполнено; достаточную проверку даёт тест Люка–Лемера.",
+				p,
+			),
+		})
+	} else {
+		d := smallestFactor(p)
+		md := mersenneNumber(d)
+		steps = append(steps, Step{
+			Title: "Составной показатель",
+			Detail: fmt.Sprintf(
+				"p = %d составное (делитель d = %d). Если d делит n, то M_d делит M_n: "+
+					"2^n − 1 = (2^d − 1)·(2^{n−d} + 2^{n−2d} + … + 1). "+
+					"В частности M_%d = %s делит M_%d, поэтому M_%d составное.",
+				p, d, d, md.String(), p, p,
+			),
+		})
+	}
+
+	steps = append(steps, Step{
+		Title:  "Результат",
+		Detail: fmt.Sprintf("M_%d = %s (%d бит).", p, m.String(), m.BitLen()),
+	})
 
 	return &NumberResult{
 		P:     p,
 		Value: m.String(),
 		Bits:  m.BitLen(),
-		Steps: []Step{
-			{
-				Title: "Определение",
-				Detail: fmt.Sprintf(
-					"Число Мерсена с показателем p: M_p = 2^p − 1. Здесь p = %d.",
-					p,
-				),
-			},
-			{
-				Title: "Вычисление 2^p",
-				Detail: fmt.Sprintf(
-					"Сдвигаем бит 1 на %d позиций влево → 2^p, затем вычитаем 1. "+
-						"Все биты результата равны 1 (двоичная запись из p единиц).",
-					p,
-				),
-			},
-			{
-				Title: "Результат",
-				Detail: fmt.Sprintf(
-					"M_%d = %s (%d бит). Для проверки простоты при простом p используют тест Люка–Лемера.",
-					p, m.String(), m.BitLen(),
-				),
-			},
-		},
+		Steps: steps,
 	}, nil
 }
 
-// LucasLehmer проверяет простоту M_p тестом Люка–Лемера.
+// LucasLehmer проверяет простоту числа Мерсена.
 //
-// Для нечётного p: s_0 = 4, s_{i+1} = s_i² − 2 (mod M_p), i = 0..p−3.
-// M_p простое ⇔ s_{p−2} ≡ 0 (mod M_p).
-// (Неявно предполагается, что p само простое; иначе M_p заведомо составное.)
+// Теорема (Люка–Лемер). Пусть p — нечётное простое, M = 2^p − 1,
+// s_0 = 4, s_{i+1} = s_i² − 2 mod M. Тогда M простое ⇔ s_{p−2} ≡ 0 (mod M).
+//
+// Для p = 2 отдельно: M_2 = 3 простое.
+// Если p составное и p > 1, то M_p всегда составное (тест не применяют).
 func LucasLehmer(p int) (*PrimalityResult, error) {
 	if p < 2 {
 		return nil, errors.New("p должно быть ≥ 2")
+	}
+	if p > maxLucasP {
+		return nil, fmt.Errorf("p слишком велико для теста (максимум %d)", maxLucasP)
 	}
 
 	steps := []Step{
 		{
 			Title:  "Метод",
-			Detail: "Тест Люка–Лемера — детерминированный критерий простоты чисел Мерсена M_p = 2^p − 1.",
+			Detail: "Тест Люка–Лемера — детерминированный критерий простоты M_p = 2^p − 1 при простом нечётном p.",
 		},
 		{
 			Title:  "Показатель",
@@ -71,74 +128,122 @@ func LucasLehmer(p int) (*PrimalityResult, error) {
 
 	if p == 2 {
 		return &PrimalityResult{
-			P: 2, IsPrime: true, Method: "lucas-lehmer", Value: "3",
-			Details: "M_2 = 3 — простое",
+			P:       2,
+			IsPrime: true,
+			Method:  "lucas-lehmer",
+			Value:   "3",
+			Details: "M_2 = 3 — простое число.",
 			Steps: append(steps, Step{
-				Title:  "Особый случай p = 2",
-				Detail: "M_2 = 3 — единственное чётное простое среди кандидатов Мерсена; тест тривиален.",
+				Title:  "Особый случай",
+				Detail: "Для p = 2 получаем M_2 = 2² − 1 = 3. Это единственное чётное простое Мерсена; рекуррента начинается с нечётного p.",
 			}),
 		}, nil
 	}
+
+	m := mersenneNumber(p)
 
 	if p%2 == 0 {
+		three := big.NewInt(3)
+		cofactor := new(big.Int).Div(m, three)
+		steps = append(steps, Step{
+			Title: "Чётный показатель",
+			Detail: fmt.Sprintf(
+				"p > 2 чётное, значит 2 делит p, а тогда M_2 = 3 делит M_p. "+
+					"M_%d = 3 · %s — составное. Тест Люка–Лемера не применяют.",
+				p, cofactor.String(),
+			),
+		})
 		return &PrimalityResult{
-			P: p, IsPrime: false, Method: "lucas-lehmer",
-			Details: "чётное p > 2 → M_p составное",
-			Steps: append(steps, Step{
-				Title:  "Чётный показатель",
-				Detail: "Если p > 2 чётно, то 2^p − 1 делится на 2^2 − 1 = 3, значит M_p составное.",
-			}),
+			P:       p,
+			IsPrime: false,
+			Method:  "lucas-lehmer",
+			Value:   m.String(),
+			Details: "p чётное и больше 2, поэтому M_p составное (делится на 3).",
+			Steps:   steps,
 		}, nil
 	}
 
-	m := new(big.Int).Lsh(big.NewInt(1), uint(p))
-	m.Sub(m, big.NewInt(1))
+	if !isPrimeExponent(p) {
+		d := smallestFactor(p)
+		md := mersenneNumber(d)
+		cofactor := new(big.Int).Div(m, md)
+		steps = append(steps, Step{
+			Title: "Составной показатель",
+			Detail: fmt.Sprintf(
+				"p = %d составное, наименьший делитель d = %d. "+
+					"Тест Люка–Лемера требует простого p. "+
+					"По тождеству M_d | M_p: M_%d = %s, M_%d = %s · %s.",
+				p, d, d, md.String(), p, md.String(), cofactor.String(),
+			),
+		})
+		return &PrimalityResult{
+			P:       p,
+			IsPrime: false,
+			Method:  "lucas-lehmer",
+			Value:   m.String(),
+			Details: fmt.Sprintf("Показатель p составной → M_p составное (делится на M_%d = %s).", d, md.String()),
+			Steps:   steps,
+		}, nil
+	}
+
 	steps = append(steps, Step{
 		Title:  "Число Мерсена",
-		Detail: fmt.Sprintf("M = 2^%d − 1 = %s", p, m.String()),
+		Detail: fmt.Sprintf("p простое. M_%d = 2^%d − 1 = %s.", p, p, m.String()),
 	})
 
-	// рекуррента s_{i+1} = s_i² − 2 mod M, всего p−2 итерации
 	s := big.NewInt(4)
 	two := big.NewInt(2)
-	for i := 0; i < p-2; i++ {
+	iters := p - 2
+	record := iters <= maxRecordedLLIters
+
+	for i := 0; i < iters; i++ {
 		s.Mul(s, s)
 		s.Sub(s, two)
 		s.Mod(s, m)
+		if record {
+			steps = append(steps, Step{
+				Title:  fmt.Sprintf("s_%d", i+1),
+				Detail: fmt.Sprintf("s_%d = s_%d² − 2 mod M = %s.", i+1, i, s.String()),
+			})
+		}
+	}
+
+	if !record {
+		steps = append(steps, Step{
+			Title: "Рекуррентная последовательность",
+			Detail: fmt.Sprintf(
+				"s_0 = 4; выполнено %d итераций s ← s² − 2 mod M. Промежуточные значения не выводятся (слишком длинная цепочка).",
+				iters,
+			),
+		})
 	}
 
 	isPrime := s.Sign() == 0
 	var verdict string
 	if isPrime {
-		verdict = "s_{p−2} ≡ 0 (mod M) → M_p ПРОСТОЕ (при условии, что p простое)."
+		verdict = fmt.Sprintf("s_{p−2} ≡ 0 (mod M_%d) → M_%d простое.", p, p)
 	} else {
-		verdict = fmt.Sprintf(
-			"s_{p−2} = %s ≢ 0 (mod M) → M_p СОСТАВНОЕ (или p не является простым).",
-			s.String(),
-		)
+		verdict = fmt.Sprintf("s_{p−2} = %s ≢ 0 (mod M_%d) → M_%d составное.", s.String(), p, p)
 	}
 
 	steps = append(steps,
 		Step{
-			Title: "Рекуррентная последовательность",
-			Detail: fmt.Sprintf(
-				"s_0 = 4; для i = 0..%d: s ← (s² − 2) mod M. После %d шагов получаем s_{p−2}.",
-				p-3, p-2,
-			),
+			Title:  "Итоговое значение",
+			Detail: fmt.Sprintf("s_{%d} = %s.", p-2, s.String()),
 		},
 		Step{
-			Title:  "Значение s_{p−2}",
-			Detail: fmt.Sprintf("s_{p−2} = %s", s.String()),
-		},
-		Step{
-			Title:  "Критерий и вывод",
+			Title:  "Критерий Люка–Лемера",
 			Detail: verdict,
 		},
 	)
 
 	return &PrimalityResult{
-		P: p, IsPrime: isPrime, Method: "lucas-lehmer",
-		Value: m.String(), Details: verdict, Steps: steps,
+		P:       p,
+		IsPrime: isPrime,
+		Method:  "lucas-lehmer",
+		Value:   m.String(),
+		Details: verdict,
+		Steps:   steps,
 	}, nil
 }
 
@@ -156,11 +261,11 @@ func KnownExponents() (*ListResult, error) {
 		Steps: []Step{
 			{
 				Title:  "Связь p и M_p",
-				Detail: "Если M_p = 2^p − 1 простое, то показатель p обязан быть простым. Обратное неверно (пример: p = 11, M_11 = 2047 = 23·89).",
+				Detail: "Если M_p = 2^p − 1 простое, то p обязано быть простым. Обратное неверно: p = 11 простое, но M_11 = 2047 = 23·89.",
 			},
 			{
 				Title:  "Как проверяют",
-				Detail: "Для конкретного простого p применяют тест Люка–Лемера (см. вкладку «Люка–Лемер»).",
+				Detail: "Для простого нечётного p применяют тест Люка–Лемера: s_0 = 4, s_{i+1} = s_i² − 2 mod M_p, простота ⇔ s_{p−2} ≡ 0.",
 			},
 			{
 				Title:  "Список в ответе",

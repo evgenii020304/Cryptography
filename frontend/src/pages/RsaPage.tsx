@@ -53,9 +53,9 @@ function Loader({ text }: { text: string }) {
 
 export default function RsaPage() {
   const [tab, setTab] = useState<Tab>('keys')
-  const [bits, setBits] = useState(64)
+  const [bits, setBits] = useState(32)
   const [keys, setKeys] = useState<KeyPairWithSteps | null>(null)
-  const [message, setMessage] = useState('Hello RSA')
+  const [message, setMessage] = useState('enc')
   const [ciphertext, setCiphertext] = useState('')
   const [plaintext, setPlaintext] = useState('')
   const [encryptSteps, setEncryptSteps] = useState<Step[] | undefined>()
@@ -87,11 +87,10 @@ export default function RsaPage() {
       <div className="card">
         <h2>RSA</h2>
         <p>
-          Классическая асимметричная криптосистема Ривеста–Шамира–Адлемана. Открытый ключ
-          (n, e) строится из двух больших простых p и q: n = p·q. Шифрование c = m^e mod n,
-          расшифрование m = c^d mod n, где d — обратная к e по модулю φ(n). Стойкость
-          опирается на сложность факторизации n. В разделе также разобраны учебные атаки
-          на слабые параметры: пробное деление, метод Ферма, малый e и атака Винера.
+          Классическая схема Ривеста–Шамира–Адлемана. Открытый ключ (n, e) из простых p, q
+          (n = p·q); секрет d = e⁻¹ mod φ(n). Шифрование: c = mᵉ mod n, расшифрование: m = cᵈ mod n.
+          Стойкость — на сложности факторизации n. Ниже — учебные атаки на слабые параметры
+          (пробное деление, Ферма, малый e, Винер).
         </p>
       </div>
 
@@ -148,7 +147,7 @@ export default function RsaPage() {
             </div>
           </div>
           <p style={{ fontSize: 13, color: 'var(--text-muted)' }}>
-            Для атак удобны 32–48 бит, для демонстрации шифрования — 128 и выше.
+            По умолчанию 32 бит — удобно для атак; для «боевого» вида можно 48–64.
           </p>
           <ErrorIsland message={genError} />
           {keys && (
@@ -200,7 +199,7 @@ export default function RsaPage() {
           )}
           {!keys && <p style={{ color: 'var(--text-muted)' }}>Сначала сгенерируйте ключи.</p>}
           <div className="form-group">
-            <label>Сообщение</label>
+            <label>Текст для шифрования</label>
             <input value={message} disabled={busy || !keys} onChange={(e) => setMessage(e.target.value)} />
           </div>
           <div className="btn-group">
@@ -217,6 +216,7 @@ export default function RsaPage() {
                   })
                   setCiphertext(data.ciphertext)
                   setEncryptSteps(data.steps)
+                  setAttackResult(null)
                   setPlaintext('')
                   setDecryptSteps(undefined)
                   return data
@@ -272,23 +272,53 @@ export default function RsaPage() {
         <div className="card">
           <h3>Атаки на RSA</h3>
           {loadingAction === 'attack' && <Loader text="Выполняется атака…" />}
-          {!keys && <p style={{ color: 'var(--text-muted)' }}>Нужны ключи (лучше 32–48 бит).</p>}
+          {!keys && <p style={{ color: 'var(--text-muted)' }}>Нужны ключи (32–48 бит удобны для факторизации).</p>}
+          {keys && !ciphertext && (
+            <p style={{ color: 'var(--text-muted)' }}>
+              Сначала зашифруйте сообщение на вкладке «Шифрование» — атаки используют этот шифротекст
+              {attackMethod === 'hastad' ? ' (для Хостада будет смоделирован broadcast с тем же текстом)' : ''}.
+            </p>
+          )}
           <div className="form-group">
             <label>Метод</label>
             <select value={attackMethod} disabled={busy} onChange={(e) => setAttackMethod(e.target.value)}>
               <option value="factor">Пробное деление</option>
               <option value="fermat">Метод Ферма</option>
-              <option value="small_e">Малый e</option>
-              <option value="wiener">Атака Винера</option>
+              <option value="hastad">Хостад (broadcast)</option>
             </select>
           </div>
           <button
             className="btn btn-danger"
-            disabled={busy || !keys}
+            disabled={busy || !keys || !ciphertext}
             onClick={() =>
               run('attack', setAttackError, async () => {
                 if (!keys) throw new Error('Нет ключей')
+                if (!ciphertext) throw new Error('Сначала зашифруйте сообщение')
                 setAttackResult(null)
+                if (attackMethod === 'hastad') {
+                  // Broadcast e=3: одно сообщение под тремя разными n
+                  const moduli: string[] = []
+                  const ciphertexts: string[] = []
+                  const b = Math.max(24, Math.min(bits, 36))
+                  for (let i = 0; i < 3; i++) {
+                    const pair = await apiPost<KeyPairWithSteps>('/api/rsa/generate', { bits: b, e: 3 })
+                    const enc = await apiPost<EncryptWithSteps>('/api/rsa/encrypt', {
+                      message,
+                      n: pair.n,
+                      e: pair.e,
+                    })
+                    moduli.push(pair.n)
+                    ciphertexts.push(enc.ciphertext)
+                  }
+                  const data = await apiPost<AttackWithSteps>('/api/rsa/attack', {
+                    method: 'hastad',
+                    e: '3',
+                    moduli,
+                    ciphertexts,
+                  })
+                  setAttackResult(data)
+                  return data
+                }
                 const data = await apiPost<AttackWithSteps>('/api/rsa/attack', {
                   n: keys.n,
                   e: keys.e,
