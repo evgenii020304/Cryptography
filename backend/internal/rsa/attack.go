@@ -5,11 +5,11 @@ import (
 	"fmt"
 	"math/big"
 
-	"cryptography/internal/number"
+	"backend/internal/number"
 )
 
 // AttackFactor — факторизация n: пробное деление малыми простыми,
-// затем ρ-алгоритм Полларда. Работает для учебных ключей до ~80 бит.
+// затем ρ-алгоритм Полларда. Работает для ключей до ~80 бит.
 func AttackFactor(nStr, eStr, ciphertext string) (*AttackResult, error) {
 	n, ok := new(big.Int).SetString(nStr, 10)
 	if !ok || n.Sign() <= 0 {
@@ -20,7 +20,7 @@ func AttackFactor(nStr, eStr, ciphertext string) (*AttackResult, error) {
 		return nil, errors.New("ошибка парсинга e")
 	}
 	if n.BitLen() > 80 {
-		return nil, errors.New("n больше 80 бит — для учебной атаки сгенерируйте ключи поменьше (32–64 бита)")
+		return nil, errors.New("n больше 80 бит — для атаки сгенерируйте ключи поменьше (32–64 бита)")
 	}
 	if number.IsProbablyPrime(n, 24) {
 		return nil, errors.New("n простое — это не RSA-модуль")
@@ -151,7 +151,7 @@ func AttackFermat(nStr, eStr, ciphertext string) (*AttackResult, error) {
 // Если m^e < ∏ nᵢ, то по CRT восстанавливается точное значение x = m^e,
 // после чего m = ∛x (или корень степени e).
 //
-// Классический учебный случай: e = 3 и три шифротекста.
+// Случай: e = 3 и три шифротекста.
 func AttackHastad(eStr string, moduliStr, ciphertextsStr []string) (*AttackResult, error) {
 	if len(moduliStr) == 0 || len(moduliStr) != len(ciphertextsStr) {
 		return nil, errors.New("нужно передать одинаковое число модулей и шифротекстов")

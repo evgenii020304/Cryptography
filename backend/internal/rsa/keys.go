@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"math/big"
 
-	"cryptography/internal/number"
+	"backend/internal/number"
 )
 
 // Generate создаёт пару ключей RSA (открытая экспонента по умолчанию 65537).

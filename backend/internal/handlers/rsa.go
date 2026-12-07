@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"cryptography/internal/rsa"
+	"backend/internal/rsa"
 )
 
 func writeJSON(w http.ResponseWriter, status int, v any) {

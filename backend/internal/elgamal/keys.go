@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"math/big"
 
-	"cryptography/internal/number"
+	"backend/internal/number"
 )
 
 // GeneratePrime ищет safeprime p = 2q + 1 заданной битовой длины.

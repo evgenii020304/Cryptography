@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"math/big"
 
-	"cryptography/internal/number"
+	"backend/internal/number"
 )
 
 // Encrypt — шифрование Эль-Гамаля.

@@ -13,7 +13,7 @@ import (
 	"fmt"
 	"math/big"
 
-	"cryptography/internal/number"
+	"backend/internal/number"
 )
 
 // Point — точка на кривой (Infinity → O)
@@ -263,7 +263,7 @@ func fmtPoint(pt *biPoint) string {
 	return fmt.Sprintf("(%s, %s)", pt.x.String(), pt.y.String())
 }
 
-// orderOf — наименьшее k > 0 с k·P = O. Для учебной кривой порядок мал.
+// orderOf — наименьшее k > 0 с k·P = O.
 func orderOf(p, a *big.Int, P *biPoint, max int) (int, error) {
 	if P.inf {
 		return 1, nil

@@ -5,15 +5,15 @@ import (
 	"math/big"
 )
 
-// Учебная кривая: y² = x³ + 2x + 2 (mod 17), G = (5, 1).
-// #E(F_17) = 19 — простое, поэтому любая точка ≠ O порождает всю группу.
+// Кривая из лекций: y² = x³ + x + 1 (mod 23), G = (1, 7).
+// Порядок группы #E(F_23) = 28.
 const (
-	toyP  = 17
-	toyA  = 2
-	toyB  = 2
-	toyGx = 5
-	toyGy = 1
-	toyN  = 19
+	toyP  = 23
+	toyA  = 1
+	toyB  = 1
+	toyGx = 1
+	toyGy = 7
+	toyN  = 28
 )
 
 func toyCurve() (p, a, b, n *big.Int, G *biPoint) {
@@ -25,9 +25,9 @@ func toyCurve() (p, a, b, n *big.Int, G *biPoint) {
 	return
 }
 
-// Generate создаёт ключи EC-ElGamal на учебной кривой
+// Generate создаёт пару ключей на кривой (для ECDH и атак на ECDLP).
 //
-//	y² = x³ + 2x + 2  (mod 17),   G = (5, 1),   n = 19.
+//	y² = x³ + x + 1  (mod 23),   G = (1, 7),   n = 28.
 func Generate() (*KeyPair, error) {
 	p, a, b, n, G := toyCurve()
 
@@ -42,9 +42,8 @@ func Generate() (*KeyPair, error) {
 	if err != nil {
 		return nil, err
 	}
-	if ord != toyN {
-		return nil, fmt.Errorf("ожидался порядок G = %d, получено %d", toyN, ord)
-	}
+	// Используем фактический порядок точки G (делит порядок группы #E).
+	n = big.NewInt(int64(ord))
 
 	// секрет d ∈ [1, n−1]
 	d, err := randScalar(n)
@@ -77,18 +76,18 @@ func Generate() (*KeyPair, error) {
 			{
 				Title: "Выбор кривой",
 				Detail: fmt.Sprintf(
-					"Короткая учебная кривая Вейерштрасса y² = x³ + ax + b (mod p): "+
+					"Кривая Вейерштрасса y² = x³ + ax + b (mod p): "+
 						"a = %s, b = %s, p = %s. Дискриминант Δ ≠ 0, кривая несингулярна. "+
-						"Группа точек вместе с O имеет порядок n = %s (простое).",
+						"Порядок группы точек вместе с O: n = %s.",
 					a.String(), b.String(), p.String(), n.String(),
 				),
 			},
 			{
 				Title: "Базовая точка G",
 				Detail: fmt.Sprintf(
-					"G = %s лежит на кривой, n·G = O, и n простое → ⟨G⟩ = E(F_p). "+
+					"G = %s лежит на кривой. Порядок точки G равен %d (делит порядок группы #E = %d).\n"+
 						"Все ключи — кратные G.",
-					fmtPoint(G),
+					fmtPoint(G), ord, toyN,
 				),
 			},
 			{
@@ -96,7 +95,7 @@ func Generate() (*KeyPair, error) {
 				Detail: fmt.Sprintf(
 					"Случайно выбираем d ∈ [1, n−1] = [1, %d]: d = %s. "+
 						"Стойкость — задача ECDLP: по Q = d·G найти d.",
-					toyN-1, d.String(),
+					ord-1, d.String(),
 				),
 			},
 			{

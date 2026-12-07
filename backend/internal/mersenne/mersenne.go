@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"math/big"
 
-	"cryptography/internal/number"
+	"backend/internal/number"
 )
 
 const (
@@ -247,7 +247,7 @@ func LucasLehmer(p int) (*PrimalityResult, error) {
 	}, nil
 }
 
-// KnownExponents возвращает известные показатели простых чисел Мерсена (учебный фрагмент списка).
+// KnownExponents возвращает известные показатели простых чисел Мерсена (фрагмент списка).
 func KnownExponents() (*ListResult, error) {
 	exponents := []int{
 		2, 3, 5, 7, 13, 17, 19, 31, 61, 89, 107, 127,

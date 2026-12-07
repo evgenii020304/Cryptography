@@ -7,7 +7,7 @@ import ElGamalPage from './pages/ElGamalPage'
 import EcPage from './pages/EcPage'
 import PolynomialPage from './pages/PolynomialPage'
 import MersennePage from './pages/MersennePage'
-import NMinusOnePage from './pages/NMinusOnePage'
+import NPlusOnePage from './pages/NPlusOnePage'
 
 const topics = [
   { path: '/rsa', label: 'RSA', num: 1 },
@@ -15,7 +15,7 @@ const topics = [
   { path: '/ec', label: 'ЭК', num: 3 },
   { path: '/polynomial', label: 'Многочлены', num: 4 },
   { path: '/mersenne', label: 'Мерсен', num: 5 },
-  { path: '/nminus1', label: '(n−1)', num: 6 },
+  { path: '/nplus1', label: '(n+1)', num: 6 },
 ]
 
 function App() {
@@ -48,7 +48,7 @@ function App() {
           <Route path="/ec" element={<EcPage />} />
           <Route path="/polynomial" element={<PolynomialPage />} />
           <Route path="/mersenne" element={<MersennePage />} />
-          <Route path="/nminus1" element={<NMinusOnePage />} />
+          <Route path="/nplus1" element={<NPlusOnePage />} />
         </Routes>
       </main>
 

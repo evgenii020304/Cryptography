@@ -42,7 +42,7 @@ func Encrypt(message, nStr, eStr string) (*EncryptResult, error) {
 					"Текст преобразуется в целое число: байты UTF-8 интерпретируются как big-endian.\n"+
 						"Исходное сообщение: %q\n"+
 						"Полученное число: m = %s\n"+
-						"Это классический «учебный» способ; в реальных системах используют padding (OAEP и т.п.).",
+						"Кодирование: байты UTF-8 как big-endian число.",
 					message, m.String(),
 				),
 			},

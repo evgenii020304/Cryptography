@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"math/big"
 
-	"cryptography/internal/number"
+	"backend/internal/number"
 )
 
 // Attack маршрутизирует атаки по method: bsgs | rho | nonce
@@ -201,7 +201,7 @@ func attackNonceReuse(pStr, gStr, yStr, a1, b1, a2, b2 string) (*AttackResult, e
 	steps := []Step{
 		{Title: "Метод", Detail: "Атака на повторное использование k (nonce / ephemeral key)."},
 		{Title: "Входные данные атаки", Detail: fmt.Sprintf("Открытый ключ p,g,y и шифротекст с вкладки «Шифрование»: a = %s, b = %s.", a1, b1)},
-		{Title: "Угроза", Detail: "Зная a = g^k, можно найти k (на учебном p — BSGS), затем m = b·(y^k)^{-1} без секрета x."},
+		{Title: "Угроза", Detail: "Зная a = g^k, можно найти k (BSGS), затем m = b·(y^k)^{-1} без секрета x."},
 	}
 
 	if a1 == "" || b1 == "" {
@@ -250,7 +250,7 @@ func attackNonceReuse(pStr, gStr, yStr, a1, b1, a2, b2 string) (*AttackResult, e
 	k, _ := new(big.Int).SetString(kRes.Secret, 10)
 	steps = append(steps, Step{
 		Title:  "Восстановлен k",
-		Detail: fmt.Sprintf("k = log_g a = %s (через BSGS на учебной величине p)", k.String()),
+		Detail: fmt.Sprintf("k = log_g a = %s (найден BSGS)", k.String()),
 	})
 
 	// m = b * (y^k)^{-1} mod p

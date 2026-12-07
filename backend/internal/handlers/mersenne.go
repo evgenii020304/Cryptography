@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"cryptography/internal/mersenne"
+	"backend/internal/mersenne"
 )
 
 type mersennePRequest struct {

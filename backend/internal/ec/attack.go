@@ -6,10 +6,10 @@ import (
 	"fmt"
 	"math/big"
 
-	"cryptography/internal/number"
+	"backend/internal/number"
 )
 
-// Attack: bsgs | rho | invalid_curve
+// Attack Attack: bsgs | rho | invalid_curve
 func Attack(method string, curve CurveParams, pubX, pubY string) (*AttackResult, error) {
 	switch method {
 	case "bsgs":

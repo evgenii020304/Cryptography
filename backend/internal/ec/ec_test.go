@@ -48,21 +48,14 @@ func TestGeneratorOrder(t *testing.T) {
 	}
 }
 
-func TestEncryptDecryptRoundtrip(t *testing.T) {
-	kp, err := Generate()
+func TestECDHSharedSecret(t *testing.T) {
+	curve := CurveParams{P: "23", A: "1", B: "1", Gx: "1", Gy: "7", N: "28"}
+	res, err := ECDH(curve)
 	if err != nil {
 		t.Fatal(err)
 	}
-	enc, err := Encrypt("Hi", kp.Curve, kp.PubX, kp.PubY)
-	if err != nil {
-		t.Fatal(err)
-	}
-	dec, err := Decrypt(enc.C1X, enc.C1Y, enc.C2X, enc.C2Y, kp.Curve, kp.Priv)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if dec.MVal != enc.MVal {
-		t.Fatalf("m: encrypt %s, decrypt %s", enc.MVal, dec.MVal)
+	if res.SharedX == "" || res.SharedY == "" {
+		t.Fatal("пустой общий секрет")
 	}
 }
 
@@ -95,7 +88,7 @@ func TestRhoRecoversD(t *testing.T) {
 }
 
 func TestInvalidCurveOffPoint(t *testing.T) {
-	res, err := Attack("invalid_curve", CurveParams{P: "17", A: "2", B: "2", Gx: "5", Gy: "1", N: "19"}, "0", "0")
+	res, err := Attack("invalid_curve", CurveParams{P: "23", A: "1", B: "1", Gx: "1", Gy: "7", N: "28"}, "0", "0")
 	if err != nil {
 		t.Fatal(err)
 	}

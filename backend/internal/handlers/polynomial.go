@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"cryptography/internal/polynomial"
+	"backend/internal/polynomial"
 )
 
 type polyGenerateRequest struct {
@@ -30,7 +30,7 @@ type polyDecryptRequest struct {
 func PolyGenerate(w http.ResponseWriter, r *http.Request) {
 	var req polyGenerateRequest
 	_ = json.NewDecoder(r.Body).Decode(&req)
-	// Учебные параметры: n=11 даёт ёмкость ~17 бит (короткие сообщения),
+	// Параметры: n=11 даёт ёмкость ~17 бит (короткие сообщения),
 	// q=257 > 18·11+4 — шум при расшифровании не заворачивается.
 	if req.N == 0 {
 		req.N = 11

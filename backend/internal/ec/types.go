@@ -16,7 +16,7 @@ type CurveParams struct {
 	N  string `json:"n,omitempty"` // порядок G (если известен)
 }
 
-// KeyPair — ключи EC-ElGamal / ECDH-подобные
+// KeyPair — ключи на эллиптической кривой (для ECDH и атак на ECDLP)
 type KeyPair struct {
 	Curve CurveParams `json:"curve"`
 	Priv  string      `json:"priv"` // d
@@ -25,20 +25,24 @@ type KeyPair struct {
 	Steps []Step      `json:"steps"`
 }
 
-// EncryptResult — пара точек (C1, C2)
-type EncryptResult struct {
-	C1X   string `json:"c1x"`
-	C1Y   string `json:"c1y"`
-	C2X   string `json:"c2x"`
-	C2Y   string `json:"c2y"`
-	MVal  string `json:"mVal,omitempty"` // если сообщение кодируется числом
+// PointOpResult — результат операции над точками
+type PointOpResult struct {
+	X     string `json:"x,omitempty"`
+	Y     string `json:"y,omitempty"`
+	Inf   bool   `json:"inf,omitempty"`
 	Steps []Step `json:"steps"`
 }
 
-// DecryptResult — результат расшифрования
-type DecryptResult struct {
-	Plaintext string `json:"plaintext,omitempty"`
-	MVal      string `json:"mVal,omitempty"`
+// ECDHResult — результат протокола Диффи–Хеллмана на кривой
+type ECDHResult struct {
+	AlicePriv string `json:"alicePriv"`
+	AlicePubX string `json:"alicePubX"`
+	AlicePubY string `json:"alicePubY"`
+	BobPriv   string `json:"bobPriv"`
+	BobPubX   string `json:"bobPubX"`
+	BobPubY   string `json:"bobPubY"`
+	SharedX   string `json:"sharedX"`
+	SharedY   string `json:"sharedY"`
 	Steps     []Step `json:"steps"`
 }
 

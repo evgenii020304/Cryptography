@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"cryptography/internal/elgamal"
+	"backend/internal/elgamal"
 )
 
 type elgamalGenerateRequest struct {
